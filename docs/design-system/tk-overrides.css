@@ -1,0 +1,95 @@
+/* TourKlima: project layer on top of open-design "warm-editorial" (tokens.css, unchanged).
+ *
+ * The app keeps its internal token names (text, muted, accent, ...). Each one either points at a
+ * package token via var(--...) or, where the package has no fitting value or misses a project rule,
+ * sets an own value. Every own value carries its reason. src/tk/ui/theme.py resolves this file
+ * against tokens.css and emits the resolved values (this file is data, not loaded as CSS);
+ * tests/test_contrast.py checks every pair with the WCAG formula.
+ *
+ * Deviations from the package rules:
+ * 1. "Do not invent new hex values": WCAG 4.5:1 is a project rule (CLAUDE.md) and wins.
+ * 2. Data colours (Ist, Lkw, Bahn, Servicegrad) do not exist in the package; the map needs them.
+ * 3. "Title case for headings" does not apply to German text.
+ * 4. Layout uses a contained width of 1120px (--page-max in theme.py) instead of --container-max.
+ * 5. Art direction from taste-skill v2 (02.11.2026, sheet in .taste-skill/direction.json): "The quiet
+ *    instrument", palette "Navy on white", type Jost; app screens "Accent ladder" (one hue, its pale
+ *    tints for areas). Replaces the cream page, the serif and every shadow at rest: surfaces are told
+ *    apart by a small tone step only. Tangerine fills the one primary action and is never text.
+ */
+
+:root {
+  /* Typography and elevation (deviation 5). */
+  --font-display: Jost, system-ui, sans-serif;
+  --font-body: Jost, system-ui, sans-serif;
+  --elev-ring: none;
+  --elev-soft: none;
+
+  /* Palette "Navy on white" (deviation 5). */
+  --bg: #ffffff;
+  --surface: #f4f4f2;          /* tone step for panels and fields */
+  --canvas: #e8ecf4;           /* pale navy tint: active rows, segments, hover */
+  --field: #e3e1dc;            /* warm grey closing field */
+  --line: #e4e6ec;
+  --line-strong: #c9cdd8;
+
+  /* Ink: navy, muted darkened from the dealt #6a7186 for 4.5:1 on the surface and the tint. */
+  --text: #1f2b4d;
+  --text-soft: #34405f;
+  --muted: #5f6679;
+
+  /* Tangerine: fill of the one primary action per screen, navy text on it (6.1:1). Never text. */
+  --brand: #f7941d;
+  --brand-on: #1f2b4d;
+
+  /* Reduction / plan: the navy ink itself; tint for done states. */
+  --accent: #1f2b4d;
+  --accent-tint: #e8ecf4;
+
+  /* Ist and increase. */
+  --base: #5f6679;
+  --base-tint: #f4f4f2;
+
+  /* Bahn. */
+  --info: #3f6296;
+  --info-tint: #e8ecf4;
+
+  /* Servicegrad (token name kept; no violet, house rule). */
+  --violet: #3f6296;
+  --violet-tint: #e8ecf4;
+
+  /* Notes: package --warn darkened for text contrast (package #c9822f). */
+  --note-text: #855a1d;
+  --note-tint: #f8efe0;
+
+  /* Errors: --danger stays as in the package. */
+  --danger-tint: #f9e8e6;
+
+  /* Map lines in the one hue (at least 3:1 on tile and surface; the pattern carries meaning too). */
+  --map-ist: #7b8194;          /* grey */
+  --map-lkw: #1f2b4d;          /* full navy */
+  --map-bahn: #3f6296;         /* mid navy, dashed */
+  --map-luft: #5f6679;         /* dotted */
+  --map-strasse: var(--fg);
+  --map-auswahl: var(--danger);
+  --map-tile: #e8e2d8;         /* reference surface: OSM tile after the filter in theme.py */
+
+  /* Line colour per start location (alphabetical); scenario is shown by the pattern. */
+  --start-1: #1f2b4d;
+  --start-2: #3f6296;
+  --start-3: #b4540a;
+  --start-4: #5f6679;
+  --start-5: #855a1d;
+
+  /* Selected routes: categorical Okabe-Ito colours, darkened for 3:1 on tile and surface. */
+  --select-1: #0072b2;
+  --select-2: #c24a00;
+  --select-3: #00795a;
+  --select-4: #a8327a;
+  --select-5: #6e4bb0;
+  --select-6: #8a6a00;
+  --select-7: #b42318;
+  --select-8: #1f6f8b;
+
+  /* Scenario chart: M2 as a pale step of the M3 bar (--accent); the label carries meaning. */
+  --chart-m2: #aab4cc;
+}

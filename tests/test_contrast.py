@@ -1,4 +1,4 @@
-"""Kontrast nach WCAG 2.x für alle Farbpaare aus Gesamtpaket 7.2 (Abnahmekriterium)."""
+"""Kontrast nach WCAG 2.x für alle Farbpaare aus docs/design-system (Abnahmekriterium)."""
 
 from __future__ import annotations
 
@@ -57,11 +57,11 @@ def test_route_colors_at_least_3(color: str) -> None:
 
 
 def test_documented_values() -> None:
-    """Die in 7.2 genannten Werte sind gerundet korrekt."""
-    assert round(contrast(TOKENS["text"], TOKENS["surface"]), 1) == 14.8
-    assert round(contrast(TOKENS["text-soft"], TOKENS["surface"]), 1) == 9.6
-    assert round(contrast(TOKENS["muted"], TOKENS["surface"]), 1) == 6.3
-    assert round(contrast(TOKENS["accent"], TOKENS["surface"]), 1) == 6.0
-    assert round(contrast(TOKENS["base"], TOKENS["surface"]), 1) == 5.9
-    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 5.3
-    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 6.6
+    """Die in tk-overrides.css und im Skill genannten Werte sind gerundet korrekt."""
+    assert round(contrast(TOKENS["text"], TOKENS["surface"]), 1) == 12.6
+    assert round(contrast(TOKENS["text-soft"], TOKENS["surface"]), 1) == 9.3
+    assert round(contrast(TOKENS["muted"], TOKENS["bg"]), 1) == 5.7
+    assert round(contrast(TOKENS["brand-on"], TOKENS["brand"]), 1) == 6.1  # navy on tangerine
+    assert round(contrast(TOKENS["accent"], TOKENS["surface"]), 1) == 12.6
+    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 5.6
+    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 5.3

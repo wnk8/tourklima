@@ -1,34 +1,42 @@
-"""Seite Ergebnis: Headline, Kennzahlen, Karte und Tabellen zum Stand der Seite Rechnen.
+"""Seite Ergebnis im Stil der Startseite: Kernaussage, die drei Pläne nebeneinander, Details in einer Tab-Ebene.
 
-Alle Zahlen aus ``tk``. Tab per ``?tab=karte|sendungen|touren|szenarien``, Tour per ``?tour=N``.
+Oben steht in einem Satz, was der gewählte Plan bringt; darunter vergleichen drei Spalten Einzelversand, Bündelung und
+Bahn mit CO₂e, Kosten, Lkw-km und Servicegrad als Zahl und Balken. Ein Klick auf eine Spalte wählt den Plan für
+Kernaussage und Karte. Details (Karte, Touren, Straße, Sendungen) per ``?tab=``, Tour per ``?tour=N``.
+Alle Zahlen aus ``tk``.
 """
 
 from __future__ import annotations
 
-import functools
+from collections.abc import Callable
 
 from nicegui import ui
 
 from tk.analysis import input_figures
 from tk.excelfn import general_text, serial_to_date
-from tk.models import Result
+from tk.models import Result, ScenarioKpis
 from tk.ui import components
 from tk.ui import format as fmt
-from tk.ui.layout import SCENARIO_LABEL, end, hero, nav, scenario_controls, steps
+from tk.ui.export_panel import build_export
+from tk.ui.layout import end, nav
 from tk.ui.map_area import MapArea
 from tk.ui.map_view import RELATION_EVENT
 from tk.ui.route_compare import keys_from_param
 from tk.ui.state import Session
-from tk.ui.theme import TOKENS, apply_theme, status_chip
+from tk.ui.theme import apply_theme, status_chip
 
-PCT_JS = "(v => v.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 2}).replace('-', '\u2212') + '\u202f%')"
-"""Prozent im deutschen Format für ECharts (Dezimalkomma, Minuszeichen, schmales Leerzeichen)."""
+TABS = {"karte": "Karte", "touren": "Touren", "strasse": "Straße", "sendungen": "Sendungen"}
+"""Tabs der Details (eine Ebene); der Schlüssel ist der Wert für ``?tab=``. Szenarien stehen im Vergleich oben."""
 
-M2_BAR = "#A79BD6"
-"""Balkenfarbe M2: gedämpftes Lavendel neben dem Akzent für M3 (Beschriftung trägt die Bedeutung)."""
+CO2E = 'CO<span class="tk-sub2">2</span>e'
+"""CO₂e mit gesetzter Tiefstellung: Jost hat kein ₂, die Ersatzschrift fiele im Titel auf."""
 
-TABS = {"karte": "Karte", "sendungen": "Sendungen", "touren": "Touren", "szenarien": "Szenarien"}
-"""Tabs der Ergebnisseite; der Schlüssel ist der Wert für ``?tab=``."""
+PLANS = (
+    ("Ist", "Einzelversand", "Jede Sendung fährt allein."),
+    ("M2", "Bündelung", "Sendungen gleicher Tage und Startorte fahren zusammen."),
+    ("M3", "Bahn und Bündelung", "Lange Strecken per Bahn, der Rest gebündelt."),
+)
+"""Die drei Pläne: Schlüssel, Name, ein Satz."""
 
 
 class ResultsPage:
@@ -36,31 +44,31 @@ class ResultsPage:
 
     def __init__(self, session: Session) -> None:
         self.s = session
+        self._routes = ""
 
     def build(self, tab: str | None, tour: int | None, routen: str | None = None) -> None:
         apply_theme()
         nav("/ergebnis")
         r = self.s.result
         assert r is not None
-        with ui.column().classes("tk-page w-full"):
-            steps(3, self.s)
-            self.hero_title, self.hero_serif, self.hero_tail, self.hero_sub, _ = hero("Ergebnis", "weniger")
-            with (
-                ui.element("div")
-                .classes("tk-toolbar")
-                .props('role="toolbar" aria-label="Szenario und Aktionen"')
-            ):
-                self.status_box = scenario_controls(self.s, self.set_scenario)
-                with ui.element("div").classes("tk-toolbar-end"):
-                    ui.link("Wie wird gerechnet?", "/info?tab=erklaerung").classes("tk-link")
-                    ui.button(
-                        "Parameter ändern", on_click=lambda: ui.navigate.to("/rechnen#schritt-2")
-                    ).props("outline no-caps color=primary")
-            self.kpi_box = (
-                ui.element("div").classes("tk-stats tk-reveal").style("--delay:80ms; margin-top:32px")
-            )
-            with ui.element("div").classes("w-full tk-reveal").style("--delay:160ms; padding-top: 40px"):
-                with ui.tabs().props("dense no-caps align=left").classes("tk-pilltabs") as tabs:
+        ui.add_css(CSS)
+        with ui.column().classes("tk-page w-full rs"):
+            with ui.element("section").classes("rs-head tk-reveal"):
+                self.big = ui.html("", tag="h1").classes("rs-h1")
+                self.sub = ui.label("").classes("rs-lead")
+                self.status_box = ui.element("div").classes("rs-status")
+            with ui.element("section").classes("rs-sec tk-reveal").style("--delay:80ms"):
+                ui.html("Drei Pläne im Vergleich", tag="h2").classes("rs-h2")
+                ui.label(
+                    "Kürzere Balken sind besser, beim Servicegrad längere. Einen Plan antippen, um Kernaussage "
+                    "und Karte darauf umzustellen."
+                ).classes("rs-note")
+                self.plan_box = (
+                    ui.element("div").classes("rs-plans").props('role="group" aria-label="Plan wählen"')
+                )
+            with ui.element("section").classes("rs-sec tk-reveal").style("--delay:160ms"):
+                ui.html("Details", tag="h2").classes("rs-h2")
+                with ui.tabs().props("dense no-caps align=left").classes("rs-tabs") as tabs:
                     self.handles = {key: ui.tab(key, label) for key, label in TABS.items()}
                 start = self.handles.get(tab or "", self.handles["karte"])
                 self.panels = (
@@ -70,37 +78,60 @@ class ResultsPage:
                 )
                 with self.panels:
                     with ui.tab_panel(self.handles["karte"]):
-                        self.map = MapArea(self, r)
+                        map_box = ui.column().classes("w-full gap-4")
+                    with ui.tab_panel(self.handles["touren"]):
+                        tour_map_box = ui.column().classes("w-full gap-4")
+                        self.tour_box = ui.column().classes("w-full gap-2")
+                    with ui.tab_panel(self.handles["strasse"]):
+                        road_box = ui.column().classes("w-full gap-4")
                     with ui.tab_panel(self.handles["sendungen"]):
                         self.ship_box = ui.column().classes("w-full gap-2")
-                    with ui.tab_panel(self.handles["touren"]):
-                        self.tour_box = ui.column().classes("w-full gap-2")
-                    with ui.tab_panel(self.handles["szenarien"]):
-                        self.scen_box = ui.column().classes("w-full gap-3")
+                self.map = MapArea(self, r, map_box, road_box, tour_map_box, self.show_tab)
+            with ui.element("div").classes("rs-actions"):
+                ui.button("Regeln ändern", on_click=lambda: ui.navigate.to("/rechnen?schritt=3")).props(
+                    "outline no-caps color=dark"
+                ).classes("tk-back")
+                export_box = ui.row().classes("gap-2 flex-wrap items-center")
+                build_export(self, export_box)
             end(self.s)
         ui.on(RELATION_EVENT, lambda e: self.map.select_relation(str(e.args)))
         self.map.routes.keys = keys_from_param(routen, r)
+        if self.map.routes.keys:
+            self.map.more.open()
         self.refresh_all()
         ui.timer(0.5, self.map.probe_tiles, once=True)
         if tour is not None and any(t.tour_nr == tour for t in r.tours):
             ui.timer(0.6, lambda: self.open_tour(tour), once=True)
 
+    def _key(self) -> str:
+        value = self.panels.value
+        for key, handle in self.handles.items():
+            if value in (handle, key):
+                return key
+        return "karte"
+
     async def _tab_changed(self, _e: object) -> None:
-        if self.panels.value in (self.handles["karte"], "karte"):
-            await self.map.settle()
+        self._replace_url()
+        await self.map.settle(self._key())
+
+    def _replace_url(self) -> None:
+        """Tab und Routenauswahl in der Adresse halten (teilen, neu laden), ohne die Seite neu zu laden."""
+        query = f"tab={self._key()}" + (f"&routen={self._routes}" if self._routes else "")
+        ui.navigate.history.replace(f"/ergebnis?{query}")
+
+    def show_tab(self, key: str) -> None:
+        self.panels.set_value(self.handles[key])
 
     def open_tour(self, tour_nr: int) -> None:
-        """Tour in der Karte zeigen (Tab Karte, darin Touren)."""
-        self.panels.set_value(self.handles["karte"])
+        """Tour im Tab Touren zeigen."""
         self.map.open_tour(tour_nr)
 
     def set_route_param(self, value: str) -> None:
-        """Routenauswahl in der Adresse halten (teilen, neu laden), ohne die Seite neu zu laden."""
-        query = "tab=karte" + (f"&routen={value}" if value else "")
-        ui.navigate.history.replace(f"/ergebnis?{query}")
+        self._routes = value
+        self._replace_url()
 
     def refresh_road_toggle(self) -> None:
-        """Von der Straßenansicht nach dem Abruf neuer Routen aufgerufen; der Schalter liegt auf Rechnen."""
+        """Von der Straßenansicht nach dem Abruf neuer Routen aufgerufen; der Schalter liegt im Planer."""
         if self.s.result is not None:
             self.map.update(self.s.result, self.s.scenario)
 
@@ -112,64 +143,69 @@ class ResultsPage:
         r = self.s.result
         if r is None:
             return
-        self.status_box.clear()
-        with self.status_box:
-            status_chip(r.status)
-        self._kpis(r)
+        self._head(r)
+        self._plans(r)
         self.map.update(r, self.s.scenario)
         self._shipments_table(r)
         self._tours_table(r)
-        self._scenarios(r)
 
-    def _kpis(self, r: Result) -> None:
-        plan = self.s.scenario != "Ist"
+    def _head(self, r: Result) -> None:
         k, ist = r.kpis[self.s.scenario], r.kpis["Ist"]
-        self.hero_serif.set_visibility(r.n_valid > 0)
-        delta = k.delta_co2_fzgkm
-        self.hero_serif.set_text(
-            ("mehr" if delta is not None and delta > 0 else "weniger") if plan else "im Ist"
-        )
-        self.hero_tail.set_text(" CO₂e" if plan and r.n_valid else "")
+        name = {key: label for key, label, _ in PLANS}[self.s.scenario]
         if r.n_valid == 0:
-            self.hero_title.set_text("Keine Sendungen")
-            self.hero_sub.set_text("Auf der Seite Rechnen Sendungen erfassen oder Beispieldaten laden.")
-        elif plan:
-            self.hero_title.set_text(f"{fmt.percent(abs(delta) if delta is not None else None, 1, False)} ")
-            self.hero_sub.set_text(
-                f"{SCENARIO_LABEL[self.s.scenario]} gegen Einzelversand: {fmt.with_unit(k.co2_fzgkm_kg, 'kg')} statt "
-                f"{fmt.with_unit(ist.co2_fzgkm_kg, 'kg')}."
+            self.big.set_content("Noch keine Sendungen")
+            self.sub.set_text("Im Planer Sendungen laden, dann erscheint hier der Vergleich.")
+        elif self.s.scenario == "Ist":
+            self.big.set_content(f"{fmt.with_unit(ist.co2_fzgkm_kg, 'kg')} {CO2E}")
+            self.sub.set_text(
+                "So viel verursacht der Einzelversand. Wähle unten einen Plan, um die Einsparung zu sehen."
             )
         else:
-            self.hero_title.set_text(f"{fmt.with_unit(ist.co2_fzgkm_kg, 'kg')} CO₂e ")
-            self.hero_sub.set_text(f"{fmt.number(r.n_valid)} Sendungen einzeln gefahren. M2 oder M3 wählen.")
-        self.kpi_box.clear()
-        with self.kpi_box:
-            if r.n_valid == 0:
-                return
-            tiles = [
-                (
-                    "CO₂e (Fzg-km)",
-                    k.co2_fzgkm_kg,
-                    k.delta_co2_fzgkm,
-                    "kg",
-                    "co2_fzgkm",
-                    ist.co2_fzgkm_kg,
-                    "mint",
-                ),
-                ("Kosten", k.kosten_eur, k.delta_kosten, "€", "kosten", ist.kosten_eur, "sky"),
-                ("Fahrzeug-km (Lkw)", k.lkw_km, k.delta_lkw_km, "km", "lkw_km", ist.lkw_km, "peach"),
-            ]
-            for label, value, delta, unit, key, base, tone in tiles:
-                components.kpi_stat(
-                    label, fmt.with_unit(value, unit), delta if plan else None,
-                    f"Ist: {fmt.with_unit(base, unit)}" if plan else None, tone,
-                    on_explain=functools.partial(ui.navigate.to, f"/info?tab=erklaerung&k={key}"),
-                )  # fmt: skip
-            components.kpi_stat(
-                "Servicegrad", fmt.percent(k.servicegrad, 1, False), None,
-                f"Bahn {fmt.percent(k.bahn_sendungen / r.n_valid, 1, False)}, {fmt.number(k.bahn_sendungen)} Sendungen",
-                "lavender", on_explain=lambda: ui.navigate.to("/info?tab=erklaerung&k=servicegrad"),
-            )  # fmt: skip
+            self.big.set_content(f"{fmt.percent(k.delta_co2_fzgkm, 1).lstrip('−')} weniger {CO2E}")
+            cost = k.delta_kosten or 0.0
+            change = (
+                f"Die Kosten sinken um {fmt.percent(-cost, 1, False)}."
+                if cost < 0
+                else f"Die Kosten steigen um {fmt.percent(cost, 1, False)}."
+                if cost > 0
+                else "Die Kosten bleiben gleich."
+            )
+            self.sub.set_text(f"mit {name} statt Einzelversand. {change}")
+        self.status_box.clear()
+        with self.status_box:
+            status_chip(r.status)
+
+    def _plans(self, r: Result) -> None:
+        """Drei Spalten mit Zahl und Balken je Kennzahl; der Balken misst gegen den größten Wert der Zeile."""
+        metrics: tuple[tuple[str, Callable[[ScenarioKpis], float], Callable[[float], str]], ...] = (
+            ("CO₂e", lambda k: k.co2_fzgkm_kg, lambda v: fmt.with_unit(v, "kg")),
+            ("Kosten", lambda k: k.kosten_eur, lambda v: fmt.with_unit(v, "€")),
+            ("Lkw-km", lambda k: k.lkw_km, lambda v: fmt.number(v)),
+            ("Servicegrad", lambda k: k.servicegrad, lambda v: fmt.percent(v, 1, False)),
+        )
+        tops = {label: max(get(r.kpis[key]) for key, _, _ in PLANS) or 1.0 for label, get, _ in metrics}
+        self.plan_box.clear()
+        with self.plan_box:
+            for key, name, text in PLANS:
+                k = r.kpis[key]
+                on = key == self.s.scenario
+                card = (
+                    ui.element("button")
+                    .classes("rs-plan" + (" is-on" if on else ""))
+                    .props(f'type="button" aria-pressed="{str(on).lower()}"')
+                )
+                card.on("click", lambda _e, key=key: self.set_scenario(key))
+                with card:
+                    ui.label(name).classes("rs-plan-h")
+                    ui.label(text).classes("rs-plan-t")
+                    for label, get, show in metrics:
+                        value = get(k)
+                        with ui.element("div").classes("rs-row"):
+                            ui.label(label).classes("rs-row-l")
+                            ui.label(show(value)).classes("rs-row-v")
+                            ui.html(
+                                f'<span class="rs-bar"><i style="width:{100 * value / tops[label]:.1f}%"></i></span>'
+                            ).classes("rs-bar-box")
 
     def _shipments_table(self, r: Result) -> None:
         self.ship_box.clear()
@@ -271,58 +307,51 @@ class ResultsPage:
                           "align": "left" if c in ("start", "fzg", "b", "datum") else "right"} for c, lab in cols],
                 rows=rows, row_key="nr", pagination={"rowsPerPage": 15},
             ).props("dense flat sticky-header").classes("w-full cursor-pointer")  # fmt: skip
-            table.on("rowClick", lambda e: self.open_tour(int(e.args[1]["nr"])))
-            ui.label("Zeile anklicken: Tour in der Karte mit Begründung.").classes("tk-label")
+            table.on("rowClick", lambda e: self._tour_row(int(e.args[1]["nr"])))
 
-    def _scenarios(self, r: Result) -> None:
-        self.scen_box.clear()
-        with self.scen_box:
-            ui.label("Methodenvergleich").classes("tk-section")
-            rows = []
-            for name in ("Ist", "M2", "M3"):
-                k = r.kpis[name]
-                rows.append({
-                    "s": SCENARIO_LABEL[name],
-                    "co2": fmt.number(k.co2_fzgkm_kg, 2), "dco2": fmt.percent(k.delta_co2_fzgkm, 2) if k.delta_co2_fzgkm is not None else "",
-                    "tkm": fmt.number(k.co2_tkm_kg, 2), "kosten": fmt.number(k.kosten_eur, 2),
-                    "dk": fmt.percent(k.delta_kosten, 2) if k.delta_kosten is not None else "",
-                    "km": fmt.number(k.lkw_km, 2), "dkm": fmt.percent(k.delta_lkw_km, 2) if k.delta_lkw_km is not None else "",
-                    "bahn": k.bahn_sendungen, "sg": fmt.percent(k.servicegrad, 2, False),
-                })  # fmt: skip
-            cols = [("s", "Szenario"), ("co2", "CO₂e Fzg-km kg"), ("dco2", "Δ"), ("tkm", "CO₂e tkm kg (Kontrolle)"),
-                    ("kosten", "Kosten €"), ("dk", "Δ"), ("km", "Lkw-km"), ("dkm", "Δ"), ("bahn", "Bahn-Sendungen"),
-                    ("sg", "Servicegrad")]  # fmt: skip
-            ui.table(
-                columns=[{"name": c, "label": lab, "field": c, "align": "left" if c == "s" else "right"} for c, lab in cols],
-                rows=rows, row_key="s",
-            ).props("dense flat hide-bottom").classes("w-full")  # fmt: skip
-            if r.n_valid:
-                m2, m3 = r.kpis["M2"], r.kpis["M3"]
-                cats = ["Δ CO₂e (Fzg-km)", "Δ Kosten", "Δ Fahrzeug-km"]
+    def _tour_row(self, tour_nr: int) -> None:
+        self.open_tour(tour_nr)
+        ui.run_javascript("window.scrollTo({top: document.querySelector('.q-tab-panels').offsetTop - 80})")
 
-                def pct(v: float | None) -> float:
-                    return round((v or 0.0) * 100, 2)
 
-                ui.echart({
-                    "animation": False,
-                    "textStyle": {"fontFamily": "Geist, Inter, system-ui, sans-serif", "color": TOKENS["text"]},
-                    "legend": {"top": 0, "left": 0, "itemGap": 16},
-                    "grid": {"left": 56, "right": 16, "top": 36, "bottom": 32},
-                    "tooltip": {"trigger": "axis", ":valueFormatter": PCT_JS},
-                    "xAxis": {"type": "category", "data": cats, "axisTick": {"show": False}},
-                    "yAxis": {"type": "value", "axisLabel": {":formatter": PCT_JS},
-                              "splitLine": {"lineStyle": {"color": TOKENS["line"]}}},
-                    "series": [
-                        {"name": "M2 Bündelung", "type": "bar", "barGap": "10%", "itemStyle": {"color": M2_BAR, "borderRadius": [0, 0, 6, 6]},
-                         "label": {"show": True, "position": "bottom", ":formatter": "p => (" + PCT_JS + ")(p.value)"},
-                         "data": [pct(m2.delta_co2_fzgkm), pct(m2.delta_kosten), pct(m2.delta_lkw_km)]},
-                        {"name": "M3 Bahn + Bündelung", "type": "bar", "itemStyle": {"color": TOKENS["accent"], "borderRadius": [0, 0, 6, 6]},
-                         "label": {"show": True, "position": "bottom", ":formatter": "p => (" + PCT_JS + ")(p.value)"},
-                         "data": [pct(m3.delta_co2_fzgkm), pct(m3.delta_kosten), pct(m3.delta_lkw_km)]},
-                    ],
-                }).classes("w-full").style("height:300px")  # fmt: skip
-                if m2.kosten_eur == m3.kosten_eur:
-                    components.note(
-                        "Die Kosten von M2 und M3 sind gleich, weil die Bahn mit A07 = 0 so viel kostet wie der "
-                        "Lkw-Einzelversand der Sendung und M2 die Bahn-Sendungen mit genau diesen Einzelkosten führt."
-                    )
+CSS = """
+/* Ergebnis im Stil der Startseite: Jost, Navy auf Weiß, Flächen nur über einen Tonschritt, eine Tab-Ebene. */
+.rs { gap: 0; }
+.rs-head { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 72px 0 24px; width: 100%; }
+.rs-h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(40px, 4.6vw, 64px); line-height: 1.05;
+  letter-spacing: -0.02em; margin: 0; }
+.rs-lead { font-size: 24px; line-height: 1.35; max-width: 40ch; }
+.rs-sec { width: 100%; padding-top: 72px; }
+.rs-h2 { font-family: var(--font-display); font-weight: 500; font-size: 32px; letter-spacing: -0.01em; line-height: 1.2;
+  margin: 0 0 8px; display: block; }
+.rs-note { font-size: 18px; color: var(--text-soft); margin-bottom: 32px; display: block; max-width: 60ch; }
+.rs-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.rs-plan { display: flex; flex-direction: column; gap: 16px; padding: 28px; text-align: left; cursor: pointer; border: 0;
+  border-radius: 10px; background: var(--bg); color: var(--text); font-family: var(--font-body);
+  box-shadow: inset 0 0 0 1px var(--line); transition: background-color 200ms ease-out, box-shadow 200ms ease-out; }
+.rs-plan:hover { background: var(--surface); }
+.rs-plan.is-on { background: var(--surface); box-shadow: inset 0 0 0 2px var(--text); }
+.rs-plan:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.rs-plan-h { font-size: 24px; font-weight: 500; letter-spacing: -0.01em; }
+.rs-plan-t { font-size: 16px; color: var(--text-soft); margin-top: -8px; min-height: 2.6em; }
+.rs-row { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 12px; }
+.rs-row-l { font-size: 14px; color: var(--text-soft); }
+.rs-row-v { font-size: 18px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.rs-bar-box { grid-column: 1 / -1; }
+.rs-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.rs-bar i { display: block; height: 100%; border-radius: 4px; background: var(--text); transition: width 400ms ease-out; }
+.rs-plan:not(.is-on) .rs-bar i { background: var(--line-strong); }
+.rs-tabs.q-tabs { border-bottom: 1px solid var(--line); margin-top: 16px; }
+.rs-tabs .q-tab { font-size: 18px; padding: 0 20px 0 0; min-height: 48px; }
+.rs-tabs .q-tab__label { font-size: 18px; font-weight: 400; }
+.rs-tabs .q-tab--active .q-tab__label { font-weight: 500; }
+.tk-more { margin-top: 24px; background: var(--surface); border-radius: 10px; }
+.tk-more .q-item__label { font-size: 18px; font-weight: 500; }
+.rs-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; width: 100%;
+  margin-top: 72px; padding: 24px; box-sizing: border-box; background: var(--surface); border-radius: 10px; }
+@media (max-width: 899px) {
+  .rs-plans { grid-template-columns: 1fr; }
+  .rs-head { padding-top: 40px; }
+  .rs-lead { font-size: 18px; }
+}
+"""

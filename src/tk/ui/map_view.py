@@ -8,10 +8,12 @@ automatisch eine Knoten-Kanten-Darstellung (SVG) aus denselben Koordinaten.
 
 from __future__ import annotations
 
+import functools
 import html
 import json
 import math
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from nicegui import ui
@@ -322,11 +324,11 @@ def diff_legend(scenario: str) -> None:
             ui.label(text).classes("tk-label")
 
     with ui.row().classes("items-center gap-4 flex-wrap"):
-        swatch(TOKENS["muted"], "", "Ist, hell (Breite: Ist-Lkw-km)", 0.3)
+        swatch(TOKENS["muted"], "", "Ist, hell", 0.3)
         for color, pattern, text in CHANGE_STYLES.values():
             swatch(color, pattern, text)
         if scenario == "M3":
-            swatch(*MAP_LINES["bahn"], "Bahn, gestrichelt (Breite: verlagerte Lkw-km)")
+            swatch(*MAP_LINES["bahn"], "Bahn, gestrichelt")
         ui.label("Luftlinie, schematisch").classes("tk-label")
 
 
@@ -360,17 +362,16 @@ def legend(scenario: str, color_by: str = "start", starts: dict[str, str] | None
             for name, color in starts.items():
                 swatch(color, "", f"Start {short_name(name)}")
             if scenario == "M3":
-                swatch(TOKENS["muted"], MAP_LINES["bahn"][1], "Bahn, gestrichelt (Breite: verlagerte Lkw-km)")
+                swatch(TOKENS["muted"], MAP_LINES["bahn"][1], "Bahn, gestrichelt")
         else:
             items = [("ist", "Ist, Einzelversand")]
             if scenario != "Ist":
                 items.append(("lkw", f"{scenario}, Lkw"))
             if scenario == "M3":
-                items.append(("bahn", "M3, Bahn, gestrichelt (Breite: verlagerte Lkw-km)"))
+                items.append(("bahn", "M3, Bahn, gestrichelt"))
             for key, text in items:
                 color, dash = MAP_LINES[key]
                 swatch(color, dash, text)
-        ui.label("Breite: Lkw-km je Relation, gleiche Skala links und rechts").classes("tk-label")
         ui.label("Luftlinie, schematisch").classes("tk-label")
 
 
@@ -425,6 +426,98 @@ def svg_network(
             f'fill="{TOKENS["text"]}">{html.escape(short_name(name))}</text>'
         )
     parts.append("</svg>")
+    return "".join(parts)
+
+
+GERMANY = Path(__file__).resolve().parents[1] / "assets" / "geo" / "germany.json"
+"""Umriss Deutschlands (Natural Earth 1:110m, gemeinfrei) als Hintergrund der Startseiten-Karte."""
+STORY_LABELS = ("Hamburg", "Berlin", "München", "Köln", "Dresden")
+"""Beschriftete Ziele der Startseiten-Karte; alle übrigen Ziele nur als Punkt, damit nichts überlappt."""
+
+
+@functools.cache
+def _germany() -> list[tuple[float, float]]:
+    return [(lat, lon) for lon, lat in json.loads(GERMANY.read_text(encoding="utf-8"))["lonlat"]]
+
+
+def svg_story(
+    result: Result, scenario: str = "M3", width: int = 560, height: int = 720, captions: bool = True
+) -> str:
+    """Startseiten-Karte als Ablauf: Einzelfahrten blenden aus, gebündelte Touren und Bahn zeichnen sich ein.
+
+    Gleiche Linien wie ``line_specs`` (Luftlinie, schematisch) auf dem Umriss Deutschlands; die Bewegung
+    steckt in CSS (``tk-story-*`` in ``theme.py``), ohne Bewegung steht das Nachher-Bild.
+    """
+    if not relations(result, scenario):
+        return ""
+    outline = _germany()
+    lats, lons = [p[0] for p in outline], [p[1] for p in outline]
+    lat_min, lat_max, lon_min, lon_max = min(lats), max(lats), min(lons), max(lons)
+    kx = math.cos(math.radians((lat_min + lat_max) / 2))
+    pad = 28
+    scale = min((width - 2 * pad) / ((lon_max - lon_min) * kx), (height - 2 * pad) / (lat_max - lat_min))
+    off_x = (width - (lon_max - lon_min) * kx * scale) / 2
+    off_y = (height - (lat_max - lat_min) * scale) / 2
+
+    def xy(lat: float, lon: float) -> tuple[float, float]:
+        return off_x + (lon - lon_min) * kx * scale, off_y + (lat_max - lat) * scale
+
+    def path(coords: list[list[float]]) -> str:
+        return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in coords))
+
+    def stroke(opts: dict[str, object], factor: float) -> str:
+        return f"{float(str(opts['weight'])) * factor:.1f}"
+
+    land = " ".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in outline))
+    k = result.kpis[scenario]
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Karte: Einzelversand gegen '
+        f'{html.escape(SCENARIO_LABEL[scenario])}, Luftlinie, schematisch">',
+        f'<polygon points="{land}" fill="{TOKENS["canvas"]}"/>',
+        '<g class="tk-story-ist" fill="none" stroke-linecap="round">',
+    ]
+    for coords, opts, _popup_html, _key in line_specs(result, scenario, "vorher", "szenario"):
+        parts.append(
+            f'<path d="{path(coords)}" stroke="{opts["color"]}" stroke-opacity="0.55" '
+            f'stroke-width="{stroke(opts, 0.5)}"/>'
+        )
+    parts.append('</g><g class="tk-story-plan" fill="none" stroke-linecap="round">')
+    rail: list[str] = []
+    for coords, opts, _popup_html, _key in line_specs(result, scenario, "nachher", "szenario"):
+        if opts.get("dashArray"):
+            rail.append(
+                f'<path d="{path(coords)}" stroke="{opts["color"]}" stroke-width="{stroke(opts, 0.45)}" '
+                f'stroke-dasharray="6 5"/>'
+            )
+        else:
+            parts.append(
+                f'<path d="{path(coords)}" pathLength="1" stroke="{opts["color"]}" stroke-opacity="0.85" '
+                f'stroke-width="{stroke(opts, 0.5)}"/>'
+            )
+    parts.append(f'</g><g class="tk-story-cap" fill="none" stroke-linecap="round">{"".join(rail)}</g>')
+    for name, lat, lon, color in nodes(result):
+        x, y = xy(lat, lon)
+        label = short_name(name)
+        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{4 if color else 2.5}" fill="{TOKENS["text"]}"/>')
+        if color or label in STORY_LABELS:
+            weight = "600" if color else "400"
+            parts.append(
+                f'<text x="{x + 8:.1f}" y="{y + 4:.1f}" font-size="13" font-weight="{weight}" '
+                f'fill="{TOKENS["text"]}" stroke="{TOKENS["bg"]}" stroke-width="4" paint-order="stroke" '
+                f'stroke-linejoin="round" style="font-family:var(--font-body)">{html.escape(label)}</text>'
+            )
+    big = 'style="font-family:var(--font-display);letter-spacing:-0.03em" font-size="40" font-weight="500"'
+    small = f'style="font-family:var(--font-body)" font-size="14" fill="{TOKENS["muted"]}"'
+    if not captions:
+        return "".join([*parts, "</svg>"])
+    parts += [
+        f'<g class="tk-story-tag"><text x="{pad}" y="{pad + 36}" {big} fill="{TOKENS["text"]}">Vorher</text>',
+        f'<text x="{pad}" y="{pad + 60}" {small}>Einzelversand</text></g>',
+        f'<g class="tk-story-tag is-plan"><text x="{pad}" y="{pad + 36}" {big} fill="{TOKENS["accent"]}">'
+        f"{html.escape(fmt.percent(k.delta_co2_fzgkm, 1))}</text>",
+        f'<text x="{pad}" y="{pad + 60}" {small}>CO₂e, {html.escape(SCENARIO_LABEL[scenario])}</text></g>',
+        "</svg>",
+    ]
     return "".join(parts)
 
 
@@ -532,24 +625,29 @@ class MapView:
         """Ausgewählte Relationen und ihre Farbe (Routenvergleich)."""
         self.root = ui.column().classes("w-full gap-2")
         with self.root:
-            with ui.row().classes("w-full items-center justify-between"):
-                ui.label("Karte").classes("tk-section")
+            with (
+                ui.row().classes("w-full items-center justify-end"),
+                ui.button("Ansicht").props('outline no-caps color=dark aria-haspopup="menu"'),
+                ui.menu().props('anchor="bottom right" self="top right"'),
+                ui.column().classes("gap-3 p-4"),
+            ):
+                ui.label("Darstellung").classes("tk-label")
                 self.mode = ui.toggle(
                     {"karte": "Nebeneinander", "diff": "Differenz", "netz": "Knoten-Kanten"},
                     value="karte",
                     on_change=lambda _: self._apply_mode(),
-                ).props("dense no-caps unelevated toggle-color=primary")
-            with ui.row().classes("w-full items-center gap-4 flex-wrap"):
+                ).props("no-caps unelevated toggle-color=dark")
+                ui.label("Startort").classes("tk-label")
                 self.start_filter = ui.toggle(
                     {"": "Alle Startorte"}, value="", on_change=lambda _: self.render()
-                ).props("dense no-caps unelevated toggle-color=primary")
-                with ui.row().classes("items-center gap-2") as self.color_row:
+                ).props("no-caps unelevated toggle-color=dark")
+                with ui.column().classes("gap-3") as self.color_row:
                     ui.label("Farbe nach").classes("tk-label")
                     self.color_by = ui.toggle(
                         {"start": "Startort", "szenario": "Szenario"},
                         value="start",
                         on_change=lambda _: self.render(),
-                    ).props("dense no-caps unelevated toggle-color=primary")
+                    ).props("no-caps unelevated toggle-color=dark")
             with ui.column().classes("w-full gap-1") as self.diff_col:
                 self.title_diff = ui.label("Differenz").classes("tk-label")
                 with ui.element("div").classes("w-full") as self.box_diff:

@@ -287,6 +287,8 @@ Regel: `src/tk` (Kern) kennt weder UI noch Agent. Jede Funktion J2.x aus `Assump
 
 ## 7. Design-System (heller Modus, ruhig, hochwertig)
 
+> Abgelöst am 02.11.2026: Verbindlich ist jetzt `docs/design-system` (open-design „warm-editorial“ mit `tk-overrides.css`, Herkunft in `PROVENANCE.md`) und der Skill `.claude/skills/design-system-tourklima`. Der folgende Abschnitt dokumentiert den früheren Stand.
+
 ### 7.1 Leitsätze
 
 0. Marke: Wortmarke „TK.“ mit dem Namen **TourKlima** (Touren bündeln, Klimawirkung senken), Claim „Die Transportoptimierung für weniger CO₂e.“ Name als Konstante `BRAND` in `ui/layout.py`.

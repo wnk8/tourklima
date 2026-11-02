@@ -1,7 +1,8 @@
-"""Vorschauseite des Design-Systems: alle Komponenten und Zustände.
+"""Vorschauseite des Design-Systems (/vorschau): Tokens, Schrift, Komponenten und Zustände.
 
-Zahlen stammen aus dem Rechenkern mit den Beispieldaten der Excel-Mappe. Fehlt die Mappe,
-zeigt die Seite den leeren Zustand statt erfundener Werte.
+Gegenstück zu ``docs/design-system/preview`` (open-design warm-editorial) im NiceGUI-Kontext. Zahlen
+stammen aus dem Rechenkern mit den Beispieldaten der Excel-Mappe. Fehlt die Mappe, zeigt die Seite den
+leeren Zustand statt erfundener Werte.
 """
 
 from __future__ import annotations
@@ -10,39 +11,40 @@ from nicegui import ui
 
 from tk.ui import components
 from tk.ui import format as fmt
-from tk.ui.layout import hero, nav
+from tk.ui.journey import Journey, stage_states
+from tk.ui.layout import nav, page_head
 from tk.ui.state import base_data
 from tk.ui.theme import MAP_LINES, STATUS_STYLES, TOKENS, ScenarioToggle, apply_theme, status_chip
 
 
+def _heading(text: str) -> None:
+    ui.label(text).classes("tk-group").style("margin-top:32px")
+
+
 def preview_page() -> None:
     apply_theme()
-    with ui.column().classes("tk-page w-full"):
-        ui.label("Design-System").classes("tk-title")
-        ui.label("Farbtokens, Schrift, Komponenten und Zustände der Oberfläche.").classes("tk-label")
+    nav("/vorschau")
+    with ui.column().classes("tk-page w-full gap-4"):
+        page_head("Design-System TourKlima")
 
-        ui.label("Farbtokens").classes("tk-section")
-        with ui.row().classes("gap-2 flex-wrap"):
+        _heading("Farbtokens")
+        with ui.row().classes("gap-3 flex-wrap"):
             for name, value in TOKENS.items():
                 with (
-                    ui.element("div").classes("tk-card flex flex-col gap-1").style("width:150px;padding:8px")
+                    ui.element("div").classes("tk-card flex flex-col gap-1").style("width:150px;padding:12px")
                 ):
                     ui.element("div").style(
-                        f"height:32px;border-radius:8px;background:{value};border:1px solid var(--line)"
+                        f"height:36px;border-radius:8px;background:{value};box-shadow:var(--elev-ring)"
                     )
                     ui.label(f"--{name}").classes("tk-label")
                     ui.label(value).classes("tk-num").style("font-size:12px")
 
-        ui.label("Kartenlinien").classes("tk-section")
-        with ui.row().classes("gap-4"):
+        _heading("Kartenlinien")
+        with ui.row().classes("gap-6 flex-wrap"):
             labels = {
-                "ist": "Ist, Einzelversand",
-                "lkw": "Plan, Lkw",
-                "bahn": "Plan, Bahn",
-                "luft": "Luftlinie",
-                "strasse": "Straßenroute",
-                "auswahl": "Auswahl",
-            }
+                "ist": "Ist, Einzelversand", "lkw": "Plan, Lkw", "bahn": "Plan, Bahn", "luft": "Luftlinie",
+                "strasse": "Straßenroute", "auswahl": "Auswahl",
+            }  # fmt: skip
             for key, (color, dash) in MAP_LINES.items():
                 with ui.row().classes("items-center gap-2"):
                     ui.html(
@@ -51,109 +53,88 @@ def preview_page() -> None:
                     )
                     ui.label(labels[key])
 
-        ui.label("Schrift").classes("tk-section")
-        with ui.element("div").classes("tk-card flex flex-col gap-2"):
-            ui.label("Seitentitel 20 px / 600").classes("tk-title")
-            ui.label("Abschnitt 14 px / 600").classes("tk-section")
-            ui.label("Fließtext 14 px / 400")
-            ui.label("Beschriftung 12 px / 500").classes("tk-label")
-            ui.label("306.924 kg").classes("tk-kpi")
+        _heading("Schrift")
+        with ui.element("div").classes("tk-card flex flex-col gap-3"):
+            ui.label("Weniger Fahrten.").classes("tk-land-title")
+            ui.label("Woher kommen deine Sendungen?").classes("tk-stage-title")
+            ui.label("Kartentitel in Serif").classes("tk-col-title")
+            ui.label("Fließtext 17 px in Inter, Zeilenhöhe 1,62.").classes("tk-prose")
+            ui.label("Beschriftung 13 px").classes("tk-label")
+            ui.label("306.924 kg").classes("tk-stat-value")
 
-        ui.label("Szenario-Umschalter und Status").classes("tk-section")
-        with ui.row().classes("items-center gap-4"):
+        _heading("Schaltflächen")
+        with ui.row().classes("items-center gap-3 flex-wrap"):
+            ui.button("Weiter", on_click=lambda: None).props("unelevated no-caps color=primary").classes(
+                "tk-cta tk-btn-lg"
+            )
+            ui.button("Zurück", on_click=lambda: None).props("outline no-caps color=dark").classes("tk-back")
+            ui.button("Gesperrt", on_click=lambda: None).props(
+                "unelevated no-caps color=primary"
+            ).set_enabled(False)
+            ui.button("Rechnet", on_click=lambda: None).props(
+                "unelevated no-caps color=primary aria-busy=true"
+            ).classes("tk-cta is-loading")
+            ui.link("Textlink", "/vorschau").classes("tk-link")
+
+        _heading("Auswahlkarten")
+        with ui.element("div").classes("tk-choices"):
+            components.choice_card("Beispieldaten", "Ausgewählt", True, lambda: None)
+            components.choice_card("Datei oder Excel", "Nicht ausgewählt", False, lambda: None)
+
+        _heading("Umschalter und Status")
+        with ui.row().classes("items-center gap-4 flex-wrap"):
             choice = ui.label("Auswahl: M3").classes("tk-label")
             ScenarioToggle("M3", lambda k: choice.set_text(f"Auswahl: {k}"))
             for status in STATUS_STYLES:
                 status_chip(status)
 
-        ui.label("Navigation, Headline und schwebende Leiste").classes("tk-section")
-        nav("/")
-        title, _, _, sub, _ = hero("Rechnen", "rechnen")
-        title.set_text("Transport ")
-        sub.set_text("Headline aus Geist mit kursivem Serif-Wort (Instrument Serif) und Akzentpunkt.")
-        with (
-            ui.element("div").classes("tk-dock").style("position:static;transform:none;align-self:flex-start")
-        ):
-            with ui.element("div").classes("tk-dock-info"):
-                ui.label("Sendungen")
-                ui.label("/").classes("tk-sep")
-                ui.label("M3 Bahn + Bündelung")
-            ui.button("Berechnen", on_click=lambda: None).props("unelevated no-caps color=primary").classes(
-                "tk-cta"
+        _heading("Felder")
+        with ui.element("div").classes("tk-grid-3"):
+            box, _, _ = components.number_field("Bahn ab", "km", "Standard: 500 km", value=500)
+            box.classes("tk-rule-big")
+            box, _, _ = components.number_field(
+                "Umweg-Zuschlag", "%", "Geändert, Standard: 20 %", value=40, maximum=100
             )
+            box.classes("tk-field--changed")
+            _, num, _ = components.number_field("Gewicht", "kg", "", minimum=0, placeholder="z. B. 800")
+            num.set_value(-5)
+            num.validate()
 
-        ui.label("Zahlenfelder").classes("tk-section")
-        with ui.element("div").classes("grid gap-4").style("grid-template-columns:repeat(3,minmax(0,1fr))"):
-            with ui.element("div").classes("tk-card"):
-                components.number_field(
-                    "Bahn-Mindestdistanz", "km", "Standard: 500 km", "Tooltip mit Typ, Quelle und Zelle",
-                    value=500, field_id="A01",
-                )  # fmt: skip
-            with ui.element("div").classes("tk-card"):
-                box, _, _ = components.number_field(
-                    "Umweg-Zuschlag", "%", "Geändert, Standard: 20 %", value=40, field_id="A10", maximum=100
-                )
-                box.classes("tk-field--changed")
-            with ui.element("div").classes("tk-card"):
-                _, num, _ = components.number_field("Gewicht (Pflicht)", "kg", "Bruttogewicht.", minimum=0)
-                num.set_value(-5)
-                num.validate()
-
-        ui.label("Abschnitt und Kennzahlenreihe").classes("tk-section")
-        sec_status, sec_body = components.section(1, "Sendungen")
-        with sec_body:
-            ui.button("Sendung hinzufügen", on_click=lambda: None).props(
-                "unelevated no-caps color=primary"
-            ).classes("tk-cta self-start")
+        _heading("Kennzahlen")
         sample = base_data()
-        if sample is not None:
+        if sample is None:
+            components.empty_state("Keine Beispieldaten: Die Excel-Mappe liegt nicht in data/excel.")
+        else:
             m3, ist = sample.result.kpis["M3"], sample.result.kpis["Ist"]
-            sec_status.set_text(f"{fmt.number(sample.result.n_valid)} gültige Zeilen")
             with ui.element("div").classes("tk-stats"):
                 components.kpi_stat(
-                    "CO₂e (Fzg-km)", fmt.with_unit(m3.co2_fzgkm_kg, "kg"), m3.delta_co2_fzgkm,
-                    f"Ist: {fmt.with_unit(ist.co2_fzgkm_kg, 'kg')}", "mint",
+                    "CO₂e", fmt.with_unit(m3.co2_fzgkm_kg, "kg"), m3.delta_co2_fzgkm,
+                    f"Ist: {fmt.with_unit(ist.co2_fzgkm_kg, 'kg')}", "mint", "/info?tab=erklaerung&k=co2_fzgkm",
                 )  # fmt: skip
                 components.kpi_stat("Kosten", fmt.with_unit(m3.kosten_eur, "€"), m3.delta_kosten, None, "sky")
-                components.kpi_stat(
-                    "Fahrzeug-km (Lkw)", fmt.with_unit(m3.lkw_km, "km"), m3.delta_lkw_km, None, "peach"
-                )
+                components.kpi_stat("Lkw-km", fmt.with_unit(m3.lkw_km, "km"), m3.delta_lkw_km, None, "peach")
                 components.kpi_stat(
                     "Servicegrad", fmt.percent(m3.servicegrad, 1, False), None, None, "lavender"
                 )
 
-        ui.label("Kennzahlenkacheln").classes("tk-section")
-        data = base_data()
-        if data is None:
-            components.empty_state(
-                "Keine Beispieldaten: Die Excel-Mappe liegt nicht in data/excel.",
-            )
-        else:
-            k = data.result.kpis
-            for tones in ((None, None, None, None), ("mint", "sky", "peach", "lavender")):
-                with ui.element("div").classes("tk-kpi-grid w-full"):
-                    components.kpi_tile(
-                        "CO₂e (Fzg-km)", k["M3"].co2_fzgkm_kg, k["Ist"].co2_fzgkm_kg, k["M3"].delta_co2_fzgkm, "kg",
-                        tone=tones[0],
-                    )  # fmt: skip
-                    components.kpi_tile(
-                        "Kosten",
-                        k["M3"].kosten_eur,
-                        k["Ist"].kosten_eur,
-                        k["M3"].delta_kosten,
-                        "€",
-                        tone=tones[1],
-                    )
-                    components.kpi_tile(
-                        "Lkw-km", k["M3"].lkw_km, k["Ist"].lkw_km, k["M3"].delta_lkw_km, "km", tone=tones[2]
-                    )
-                    components.kpi_tile(
-                        "Servicegrad", k["M3"].servicegrad, k["Ist"].servicegrad, None, "%",
-                        extra=f"Bahn: {k['M3'].bahn_sendungen} Sendungen", tone=tones[3],
-                    )  # fmt: skip
+        _heading("Begleitweg")
+        journey = Journey()
+        for n, (title, status) in enumerate(
+            (("Erledigt", "2.266 Sendungen"), ("Aktiv", ""), ("Gesperrt", "")), start=1
+        ):
+            body, actions = journey.stage(n, title)
+            journey.status[n].set_text(status)
+            with body:
+                ui.label("Inhalt des Abschnitts").classes("tk-card")
+            if n == 2:
+                with actions:
+                    ui.button("Weiter", on_click=lambda: None).props(
+                        "unelevated no-caps color=primary"
+                    ).classes("tk-cta tk-btn-lg")
+        journey.apply(stage_states(1, {1}, steps=3))
 
-        ui.label("Zustände").classes("tk-section")
-        with ui.element("div").classes("grid gap-4").style("grid-template-columns:repeat(2,minmax(0,1fr))"):
+        _heading("Zustände")
+        with ui.element("div").classes("tk-grid-2"):
             components.empty_state("Noch keine Sendungen.", "Beispieldaten laden", lambda: None)
             components.loading_state("Rechnet Szenarien")
             components.error_state(
