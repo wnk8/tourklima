@@ -1,134 +1,118 @@
-# TK. TourKlima: Transportoptimierung mit Bündelung und Bahn
+# tourklima: Transportplanung, die Fahrten bündelt
 
-Weboberfläche und Python-Rechenkern für das Excel-Modell v11 "Nachhaltiges Transportkonzept" (Seminar Planungsprozesse BLO513/WPML733, HWG Ludwigshafen). Die App rechnet drei Szenarien, zeigt sie auf der Karte und erklärt jede Zahl. Die Excel ist maßgeblich: Kennzahlen und alle 2.266 Sendungen stimmen auf 1e-9 überein.
+tourklima ist eine Web-App für die Transportplanung. Sie nimmt eine Liste von Sendungen (Datum, Start, Ziel, Gewicht) und rechnet aus, wie viel CO₂e, Kosten und Lkw-Kilometer drei verschiedene Pläne verursachen:
 
-![Startseite TK. TourKlima: Headline, zwei Einstiege, Netz der Beispieldaten und Kennzahlen](docs/images/00_start.png)
+1. **Einzelversand**: jede Sendung fährt allein mit dem passenden Lkw (der heutige Zustand, „Ist“).
+2. **Bündelung**: Sendungen vom selben Startort am selben Tag fahren gemeinsam als Tour.
+3. **Bahn und Bündelung**: lange Strecken gehen auf die Bahn, der Rest wird gebündelt.
 
-| Szenario | Was passiert | CO₂e | Kosten | Lkw-km | Servicegrad |
+Die App ist der Python-Nachbau des Excel-Modells v11 „Nachhaltiges Transportkonzept“ (Seminar Planungsprozesse BLO513/WPML733, HWG Ludwigshafen). Die Excel bleibt maßgeblich: Alle Kennzahlen und alle 2.266 Sendungen der Beispieldaten stimmen auf neun Nachkommastellen mit ihr überein.
+
+![Startseite von tourklima mit Titel, Aktion „Jetzt testen“ und animiertem Netz](docs/images/00_start.png)
+
+## Das Ergebnis der Beispieldaten auf einen Blick
+
+| Plan | Was passiert | CO₂e | Kosten | Lkw-km | Servicegrad |
 |---|---|---:|---:|---:|---:|
-| Ist | jede Sendung einzeln im kleinsten passenden Fahrzeug | 306.924 kg | 841.804 € | 812.758 km | 100 % |
-| M2 Bündelung | Sendungen je Tag und Startort zu Touren (Next-Fit) | −16,9 % | −24,9 % | −28,2 % | 100 % |
-| M3 Bahn + Bündelung | erst Bahnprüfung, dann Bündelung der Lkw-Sendungen | −53,3 % | −24,9 % | −67,7 % | 75,7 % |
+| Einzelversand (Ist) | jede Sendung einzeln im kleinsten passenden Fahrzeug | 306.924 kg | 841.804 € | 812.758 km | 100 % |
+| Bündelung (M2) | Sendungen je Tag und Startort zu Touren zusammengefasst | −16,9 % | −24,9 % | −28,2 % | 100 % |
+| Bahn und Bündelung (M3) | erst Bahn prüfen, dann die übrigen Sendungen bündeln | −53,3 % | −24,9 % | −67,7 % | 75,7 % |
 
-Werte der Beispieldaten (2.266 Sendungen, 3 Startorte, 15 Zielorte).
-
-Die Oberfläche hat vier Seiten: **Start** (`/`, Nutzen, Kennzahlen der Beispieldaten, Ablauf, Einstieg), **Rechnen** (`/rechnen`, Sendungen und Parameter erfassen), **Ergebnis** (Kennzahlen, Karte, Touren, Szenarien) und **Info** (Formeln, Annahmen, Prüfungen, Agent-Spur). Eine Schrittleiste zeigt auf Rechnen, Ergebnis und Info, wo man im Ablauf steht.
-
-![Seite Ergebnis: 53,3 % weniger CO₂e, Kennzahlen und Karte Vorher gegen Nachher](docs/images/01_uebersicht.png)
-
-| Rechnen | Ergebnis | Info |
-|---|---|---|
-| [![Seite Rechnen](docs/images/08_rechnen.png)](docs/images/08_rechnen.png) | [![Seite Ergebnis, Tour im Detail](docs/images/03_tour.png)](docs/images/03_tour.png) | [![Seite Info](docs/images/05_erklaerung.png)](docs/images/05_erklaerung.png) |
+Gerechnet mit den Beispieldaten der Excel-Mappe: 2.266 Sendungen ab Mannheim, Karlsruhe und Stuttgart zu 15 Zielorten. Der Servicegrad sinkt bei M3, weil die Bahn einen Tag länger braucht; das ist der Zielkonflikt, den die App sichtbar macht.
 
 ## Inhalt
 
-1. [Funktionen im Überblick](#funktionen-im-überblick)
-2. [Demo in acht Schritten](#demo-in-acht-schritten)
-3. [Bedienung](#bedienung)
-4. [Installation in unter 10 Minuten](#installation-in-unter-10-minuten)
-5. [Schlüssel für Straßenrouten und Assistent](#schlüssel-für-straßenrouten-und-assistent)
-6. [Wie gerechnet wird](#wie-gerechnet-wird)
-7. [Aufbau und Abnahme](#aufbau-und-abnahme)
-8. [Daten und Lizenzen](#daten-und-lizenzen)
+1. [So benutzt du die App](#so-benutzt-du-die-app)
+2. [Die Seiten im Überblick](#die-seiten-im-überblick)
+3. [Installation in unter 10 Minuten](#installation-in-unter-10-minuten)
+4. [Optionale Schlüssel: Straßenrouten und Assistent](#optionale-schlüssel-straßenrouten-und-assistent)
+5. [Wie gerechnet wird](#wie-gerechnet-wird)
+6. [Aufbau des Projekts](#aufbau-des-projekts)
+7. [Tests und Abnahme](#tests-und-abnahme)
+8. [Design](#design)
+9. [Daten und Lizenzen](#daten-und-lizenzen)
 
-## Funktionen im Überblick
+## So benutzt du die App
 
-| Bereich | Was die App zeigt |
+Der kürzeste Weg: auf der Startseite **Jetzt testen** klicken. Die App lädt die Beispieldaten, rechnet alle drei Pläne und öffnet das Ergebnis.
+
+Mit eigenen Sendungen geht es in drei Schritten durch den **Planer**:
+
+| Schritt | Was du tust | Was die App macht |
+|---|---|---|
+| 1. Sendungen laden | Beispieldaten wählen, eine CSV- oder Excel-Datei hochladen, Zeilen aus Excel einfügen, Sendungen einzeln eintippen oder in eigenen Worten beschreiben | liest die Spalten wie im Blatt Input der Excel (A bis H) |
+| 2. Prüfen | nichts, nur nachsehen | prüft jede Zeile auf Ort, Datum und Gewicht; fehlerhafte Zeilen rechnen nicht mit und werden mit Grund gelistet |
+| 3. Regeln setzen | bei Bedarf Werte ändern, etwa „Bahn ab 500 km“ | rechnet sofort neu; „Auf Standard zurücksetzen“ stellt die Werte der Excel wieder her |
+
+Ein Schritt öffnet sich erst, wenn der vorige erledigt ist. Nach Schritt 3 öffnet **Ergebnis zeigen** die Ergebnisseite.
+
+![Planer: Schritt 1 mit den vier Wegen, Sendungen zu laden](docs/images/08_rechnen.png)
+
+## Die Seiten im Überblick
+
+Die App hat vier Seiten, erreichbar über die Kopfzeile.
+
+### Start
+
+Erklärt in wenigen Sätzen, was tourklima macht: die drei Pläne nebeneinander mit kleinem Schema, die drei Schritte und was im Hintergrund geprüft wird.
+
+![Startseite: die drei Pläne nebeneinander mit Schema und kurzem Fall](docs/images/06_szenarien.png)
+
+### Ergebnis
+
+Oben steht in einem Satz, was der gewählte Plan bringt, etwa „53,3 % weniger CO₂e“. Darunter vergleichen drei Spalten Einzelversand, Bündelung und Bahn mit CO₂e, Kosten, Lkw-Kilometern und Servicegrad, jeweils als Zahl und Balken. Ein Klick auf eine Spalte stellt die Seite auf diesen Plan um.
+
+![Ergebnis: Kernaussage und die drei Pläne im Vergleich](docs/images/01_uebersicht.png)
+
+Unter **Details** liegen vier Ansichten:
+
+| Ansicht | Was du siehst |
 |---|---|
-| Oberfläche | Marke TK. TourKlima, weiße Website über die volle Breite mit Startseite und drei Arbeitsseiten, Schrittleiste, mitlaufende Zusammenfassung "Berechnen", auch auf dem Smartphone bedienbar |
-| Szenarien | Umschalter Ist, M2, M3; Status-Chip wie das Cockpit der Excel ("Plan zulässig") |
-| Karte Vorher/Nachher | Luftlinien je Relation, Breite nach Sendungen bzw. tkm, Bahn gestrichelt |
-| Relationsdetail | Klick auf eine Linie: Ist gegen Plan, beteiligte Sammeltouren, "Warum dieses Fahrzeug?" |
-| Touren | Einzelfahrten als Stern gegen die Sammeltour mit Stopps, vier Bündelungsbedingungen mit Werten |
-| Straße gegen Luftlinie | echte Lkw-Routen (OpenRouteService) neben der Luftlinie, km-Vergleich, gemessener Straßenfaktor |
-| Kennzahlen | CO₂e, Kosten, Lkw-km, Servicegrad mit Delta und "Wie berechnet?" (Formel, Parameter, Quelle) |
-| Eingabe | Formular, Einfügen aus Excel, CSV/XLSX, Freitext über den Assistenten |
-| Parameter | A01, A02, A05, A08, A09, A10, I01, A04 mit Sofortberechnung; Variante "Straßen-km" |
-| Prüfungen | die 20 Prüfungen der Excel und ein Abgleich Python gegen Excel je Kennzahl |
-| Export | CSV und XLSX im Schema Input!A:H für den Rückweg in die Excel |
+| Karte | alle Relationen vorher und nachher als Luftlinie; Bahn gestrichelt. Ein Klick auf eine Linie zeigt die Relation im Detail: wie viele Sendungen gebündelt fahren und was das an CO₂e und Kosten ändert |
+| Touren | eine Sammeltour auf der Karte mit allen Stopps, daneben Einzelfahrten gegen Tour und die vier Bedingungen, unter denen gebündelt wird |
+| Straße | echte Lkw-Routen neben der Luftlinie und der daraus gemessene Straßenfaktor |
+| Sendungen | jede Sendung mit Distanz, Verkehrsträger, Tour, CO₂e und Kosten; filterbar |
 
-## Demo in acht Schritten
+Am Ende der Seite: **Regeln ändern** führt zurück in den Planer, **Als CSV exportieren** und **Als Excel exportieren** schreiben die Sendungen im Schema des Blatts Input zurück, damit sie in die Excel passen.
 
-### 1. Ausgangslage: Einzelversand (Ist)
+| Eine Relation im Detail | Eine Tour im Detail |
+|---|---|
+| [![Karte mit Relation Stuttgart nach Mainz](docs/images/02_relation.png)](docs/images/02_relation.png) | [![Tour 47 ab Mannheim mit 17 Sendungen](docs/images/03_tour.png)](docs/images/03_tour.png) |
 
-Die **Startseite** führt mit „Mit Beispieldaten starten“ direkt zum Ergebnis oder mit „Eigene Sendungen erfassen“ zur Seite **Rechnen**. Dort sind die Beispieldaten der Excel geladen (2.266 Sendungen) und alle Parameter auf den Werten aus Assumptions. Rechts läuft eine Zusammenfassung mit (Sendungen, geänderte Parameter, CO₂e und Kosten gegen Ist); **Berechnen und Ergebnis öffnen** führt zur Seite **Ergebnis**.
+![Straßenrouten gegen Luftlinie mit Tabelle der Faktoren](docs/images/04_strasse.png)
 
-![Seite Rechnen: Schrittleiste, Sendungen erfassen, Zusammenfassung mit Berechnen](docs/images/08_rechnen.png)
+### So funktioniert's
 
-Umschalter auf **Ist**. Jede Sendung fährt einzeln: 2.266 Fahrten, 306.924 kg CO₂e. Die Linien sind Luftlinien zwischen PLZ-Schwerpunkten (schematisch), die Breite zeigt die Zahl der Sendungen.
+Hier steht alles zum Nachlesen: der Ablauf, jede Kennzahl mit Formel, Parametern, Quelle und Abweichung zur Excel, alle Annahmen, die 20 Prüfungen der Excel, eine Sensitivitätsanalyse und das Protokoll des Assistenten.
 
-### 2. Bündelung (M2) und Bahn (M3)
+| Eine Kennzahl erklärt | Die 20 Prüfungen der Excel |
+|---|---|
+| [![Kennzahl CO₂e mit Formel und Verifikation](docs/images/05_erklaerung.png)](docs/images/05_erklaerung.png) | [![Prüfungen gegen die Excel, alle bestanden](docs/images/09_pruefungen.png)](docs/images/09_pruefungen.png) |
 
-**M2 Bündelung** fasst Sendungen desselben Tages und Startorts zu Touren zusammen: 428 Touren, davon 318 gebündelt. **M3 Bahn + Bündelung** verlagert zusätzlich 551 Sendungen über 500 km auf die Bahn (gestrichelt). Zielkonflikt: Servicegrad 75,7 %, weil die Bahn einen Tag länger braucht.
+### Sendungen in eigenen Worten
 
-![Szenarienvergleich mit Balkendiagramm und Sensitivität](docs/images/06_szenarien.png)
+Im Planer unter **In Worten** beschreibst du eine Sendung als Satz, etwa „Am 05.05.2025 gehen 800 kg auf 2 Paletten von Stuttgart nach Hamburg“. Der Assistent übernimmt nur Werte, die im Satz stehen, ruft den Rechenkern auf und nennt nur Zahlen, die der Rechenkern geliefert hat. Ohne Schlüssel läuft er im Demo-Modus mit drei aufgezeichneten Fällen.
 
-### 3. Eine Relation anklicken: was wurde optimiert?
-
-Klick auf die Linie **Stuttgart > Mainz**: 63 Sendungen, im Ist 63 Einzelfahrten; im Plan fahren 49 in Sammeltouren, 14 bleiben einzeln. CO₂e −26,4 %, Kosten −25,7 %.
-
-![Relationsdetail Stuttgart > Mainz mit Ist gegen Plan](docs/images/02_relation.png)
-
-### 4. Warum dieses Fahrzeug und nicht mehrere kleine?
-
-Unter dem Relationsdetail rechnet die Tabelle alle vier Fahrzeugklassen für die schwerste Sendung durch. Die Rangregel der Excel wählt das kleinste Fahrzeug, in das Gewicht und Paletten passen. Mehrere kleine Fahrzeuge fahren dieselbe Strecke mehrfach: Für Tour 12 bräuchte es 3 Sprinter mit 788,9 kg CO₂e statt eines Lkw 7,5t mit 438,3 kg. Einen Pkw enthält die Flotte nicht; das kleinste Fahrzeug ist der Sprinter 3,5t.
-
-### 5. Tour im Detail
-
-Klick auf **Tour 12** (oder auf eine Zeile im Tab Touren): Die fünf Einzelfahrten ab Stuttgart erscheinen als Stern, die Sammeltour als Lkw-Route über fünf Stopps. Rechts: aus 5 Fahrten wird 1, CO₂e −26,1 %, Kosten −30,2 %, dazu die vier Bedingungen der Excel mit den echten Werten. Die Straßenroute ist mit 990,7 km um 37,6 % länger als die Modellannahme (längste Distanz mit Umwegzuschlag 720,1 km); sie dient der Einordnung, nicht der Rechnung.
-
-![Tour 12: Einzelfahrten gegen Sammeltour, Bedingungen und Fahrzeugvergleich](docs/images/03_tour.png)
-
-### 6. Straße gegen Luftlinie
-
-Die Rechnung nutzt wie die Excel Luftlinie × 1,22. Der Tab **Straße gegen Luftlinie** zeigt die echten Lkw-Routen von OpenRouteService daneben und berechnet den Straßenfaktor aus den Routen: über 43 Relationen 1,265 (Median 1,255), also etwas mehr als die Annahme I01 = 1,22. Für Freiburg kennt das Lkw-Netz von ORS keine Route; dort zeigt die Karte die Pkw-Route und kennzeichnet sie. Mit dem Schalter **Variante: Distanz aus Straßenrouten** rechnet die App alle Szenarien mit Straßen-km (Quelle "Relationstabelle", wie in der Excel vorgesehen).
-
-![Straßenrouten gegen Luftlinie mit km-Tabelle](docs/images/04_strasse.png)
-
-### 7. Wie berechnet? Und stimmt das mit der Excel?
-
-**Wie berechnet?** an jeder Kennzahl zeigt Formel, Parameter mit Quelle und Belegstand sowie die Abweichung zur Excel. Die Seite **Info**, Tab **Prüfungen**, enthält die 20 Prüfungen der Excel und den Abgleich je Kennzahl.
-
-![Erklärung einer Kennzahl mit Formel und Verifikation](docs/images/05_erklaerung.png)
-
-![Die 20 Prüfungen der Excel, alle bestanden](docs/images/09_pruefungen.png)
-
-### 8. Freitext mit dem Assistenten
-
-Im Tab **Freitext** eine Sendung in Worten beschreiben. Der Assistent übernimmt nur genannte Werte, ruft den Rechenkern auf und nennt nur Zahlen aus den Werkzeugausgaben. Jede andere Zahl wird verworfen; eine Aufforderung zum Schätzen lehnt er ab. Die Agent-Spur (Seite **Info**) zeigt jeden Werkzeugaufruf.
-
-![Assistent mit Antwort aus dem Rechenkern](docs/images/07_assistent.png)
+![Assistent im Demo-Modus mit übernommener Sendung](docs/images/07_assistent.png)
 
 ### Auf dem Smartphone
 
-Alle Seiten passen sich der Bildschirmbreite an. Auf dem Smartphone bleiben die vier Seitenlinks in der Kopfzeile, die Schrittleiste zeigt nur die Schritte, Kennzahlen stehen zu zweit nebeneinander, und statt der Zusammenfassung erscheint unten die Leiste "Berechnen".
+Alle Seiten passen sich der Bildschirmbreite an.
 
 <p>
-  <img src="docs/images/10_mobil_rechnen.png" alt="Seite Rechnen auf dem Smartphone" width="260">
+  <img src="docs/images/10_mobil_start.png" alt="Startseite auf dem Smartphone" width="240">
   &nbsp;
-  <img src="docs/images/10_mobil_ergebnis.png" alt="Seite Ergebnis auf dem Smartphone" width="260">
+  <img src="docs/images/10_mobil_rechnen.png" alt="Planer auf dem Smartphone" width="240">
+  &nbsp;
+  <img src="docs/images/10_mobil_ergebnis.png" alt="Ergebnis auf dem Smartphone" width="240">
 </p>
-
-## Bedienung
-
-| Ich möchte | So geht es |
-|---|---|
-| eigene Sendungen rechnen | Eingabe, Tab **Einfügen / CSV**: Zeilen aus Excel (Spalten A bis H wie Blatt Input) einfügen, "Ersetzen" wählen, **Übernehmen**. Oder CSV/XLSX hochladen |
-| eine einzelne Sendung prüfen | Tab **Formular**: Datum, Start, Ziel, Gewicht; beim Verlassen des Feldes zeigt die App die Ortszuordnung |
-| Parameter testen | Parameterpanel: Wert ändern, die App rechnet sofort neu; **Zurücksetzen** stellt die Werte aus Assumptions wieder her |
-| Ergebnisse je Sendung sehen | Seite **Ergebnis**, Tab **Sendungen**, Filter nach Verkehrsträger oder Tour; Spalte Ergebnis entspricht Input!BD |
-| eine Tour verstehen | Seite **Ergebnis**, Tab **Touren**, Zeile anklicken: die Tour öffnet sich im Tab **Karte** |
-| zurück in die Excel | **Export CSV** oder **Export XLSX**, Spalten A bis H in Input!A14 einfügen; für die Variante Straßen-km zusätzlich **Relationstabelle** in PLZ_Orte R:T |
-| Daten der Excel wiederherstellen | **Beispieldaten laden** |
-
-Fehlerhafte Zeilen rechnen nicht mit; die Meldung entspricht Spalte I der Excel ("Ziel nicht gefunden", "Gewicht ≤ 0" und weitere).
 
 ## Installation in unter 10 Minuten
 
-Voraussetzungen: macOS, Linux oder Windows, Internet für die Installation, die Excel-Mappe der Gruppe.
+Du brauchst: macOS, Linux oder Windows, Internet für die Installation und die Excel-Mappe der Gruppe.
 
 ```bash
-# 1. uv installieren (lädt Python 3.12 selbst)
+# 1. uv installieren (bringt Python 3.12 selbst mit)
 curl -LsSf https://astral.sh/uv/install.sh | sh          # macOS, Linux
 # Windows (PowerShell): powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
@@ -137,66 +121,76 @@ git clone https://github.com/wnk8/Transportoptimierung.git
 cd Transportoptimierung
 uv sync
 
-# 3. Excel-Mappen nach data/excel kopieren (werden nicht versioniert)
-#    Thema1_Transportkonzept_v11_Beispieldaten.xlsx (Pflicht)
-#    Thema1_Transportkonzept_v11.xlsx (Vorlage, nur für den Round-Trip-Test)
+# 3. Excel-Mappen nach data/excel kopieren (sie liegen nicht im Repository)
+#    Thema1_Transportkonzept_v11_Beispieldaten.xlsx   (Pflicht)
+#    Thema1_Transportkonzept_v11.xlsx                 (Vorlage, nur für den Round-Trip-Test)
 
-# 4. Referenz erzeugen und starten
+# 4. Referenzwerte aus der Excel erzeugen und die App starten
 make reference
-make run          # http://127.0.0.1:8080, Vorschau des Design-Systems unter /vorschau
+make run          # öffnet http://127.0.0.1:8080
 ```
 
-Ohne `make` (etwa unter Windows): `uv run python -m tk.ui.app` mit der Umgebungsvariable `PYTHONPATH=src`; Tests mit `uv run pytest -q`.
+Ohne `make` (etwa unter Windows): `PYTHONPATH=src uv run python -m tk.ui.app` startet die App, `uv run pytest -q` die Tests.
 
-Hinweis macOS: In synchronisierten Ordnern (etwa der Schreibtisch mit iCloud) markiert macOS die `.pth`-Datei der Installation als versteckt und Python 3.12 überspringt sie. Deshalb setzen Makefile und pytest `PYTHONPATH=src`.
+Hinweis für macOS: In synchronisierten Ordnern (etwa dem Schreibtisch mit iCloud) blendet macOS eine Installationsdatei aus und Python findet das Paket nicht. Deshalb setzen Makefile und Tests `PYTHONPATH=src`.
 
-## Schlüssel für Straßenrouten und Assistent
+## Optionale Schlüssel: Straßenrouten und Assistent
 
-Beide Schlüssel sind kostenlos und gehören nur in die Datei `.env` (von git ausgeschlossen), nie in `.env.example`, Code oder Chat.
+Die App läuft ohne Schlüssel. Zwei kostenlose Schlüssel schalten Zusatzfunktionen frei. Sie gehören nur in die Datei `.env` (von git ausgeschlossen), nie in Code, Chat oder `.env.example`.
 
 ```bash
-cp .env.example .env    # dann .env öffnen und die Werte eintragen
+cp .env.example .env    # .env öffnen und die Werte eintragen
 make routes             # Straßenrouten einmalig abrufen (etwa 10 Minuten), danach offline
 ```
 
 | Schlüssel | Woher | Wofür |
 |---|---|---|
-| `ORS_API_KEY` | Konto bei openrouteservice.org, Dashboard, neuer Token (Plan Standard) | Straßenrouten für alle Relationen und Touren (Lkw-Profil `driving-hgv`) |
-| `GEMINI_API_KEY` | aistudio.google.com, "Get API key" | Assistent im Tab Freitext; ohne Schlüssel läuft der Demo-Modus mit drei aufgezeichneten Fällen |
-| `GEMINI_MODEL` | optional | Standard `gemini-flash-lite-latest` |
+| `ORS_API_KEY` | Konto bei openrouteservice.org, im Dashboard einen Token anlegen | echte Lkw-Routen für die Ansicht Straße und für Touren |
+| `GEMINI_API_KEY` | aistudio.google.com, „Get API key“ | freie Sätze im Assistenten; ohne Schlüssel Demo-Modus |
+| `GEMINI_MODEL` | optional | Standard ist `gemini-flash-lite-latest` |
 
-Die kostenlose Gemini-Stufe darf Eingaben zur Produktverbesserung nutzen: nur Testdaten eingeben. Die Demo läuft lokal, nicht als öffentliche Instanz.
+Die kostenlose Gemini-Stufe darf Eingaben zur Produktverbesserung nutzen: dort nur Testdaten eingeben.
 
 ## Wie gerechnet wird
 
-Die Formeln sind die Zellformeln der Excel (Formelregister Assumptions K2); Details, Quellen und Belegstand in [docs/Annahmen.md](docs/Annahmen.md).
+Jede Formel ist eine Zellformel der Excel (Formelregister im Blatt Assumptions, K2). Quellen und Belegstand stehen in [docs/Annahmen.md](docs/Annahmen.md) und in der App unter So funktioniert's.
 
-| Schritt | Regel |
+| Schritt | Regel in einfachen Worten |
 |---|---|
-| Distanz | Eingabe, sonst Relationstabelle, sonst Luftlinie der PLZ-Schwerpunkte × I01 (1,22) |
-| Fahrzeug | Paletten = Eingabe oder Gewicht / 268 kg; kleinstes Fahrzeug, in das Gewicht und Paletten passen; sonst mehrere des größten |
-| CO₂e | Hauptrechnung: Fahrzeug-km × kg CO₂e/km × Lastfaktor; Kontrolle: tkm × GLEC-Faktor |
-| Bahn (M3) | Distanz > 500 km, Zusatzlaufzeit zulässig, Kosten höchstens +10 %; Vor-/Nachlauf mit Lkw, Hauptlauf mit Bahnfaktor |
-| Bündelung (M2) | Next-Fit je Tag und Startort; Tour gebündelt, wenn mindestens 2 Sendungen, eine unter 50 % ausgelastet, CO₂e sinkt und Kosten höchstens +10 % |
-| Zuordnung | Tourwerte nach tkm-Anteil auf die Sendungen |
-| Servicegrad | 1 − Anteil der Bahn-Sendungen (bei Zusatzlaufzeit > 0) |
+| Distanz | eingegebene Entfernung, sonst Relationstabelle, sonst Luftlinie zwischen den PLZ-Mittelpunkten mal Straßenfaktor 1,22 |
+| Fahrzeug | das kleinste Fahrzeug, in das Gewicht und Paletten passen (Sprinter, Lkw 7,5 t, Lkw 12 t, Sattelzug 40 t); Paletten ohne Angabe aus Gewicht ÷ 268 kg |
+| CO₂e | Fahrzeug-Kilometer × CO₂e je km der Fahrzeugklasse × Auslastungsfaktor; zur Kontrolle zusätzlich Tonnenkilometer × GLEC-Faktor |
+| Bahn (M3) | ab 500 km, wenn die Zusatzlaufzeit zulässig ist und die Kosten höchstens 10 % steigen; Vor- und Nachlauf per Lkw |
+| Bündelung (M2) | je Tag und Startort werden Sendungen nacheinander auf Touren verteilt (Next-Fit); eine Tour gilt, wenn sie mindestens 2 Sendungen hat, eine davon unter 50 % ausgelastet ist, CO₂e sinkt und die Kosten höchstens 10 % steigen |
+| Aufteilung | Werte einer Tour werden nach Tonnenkilometern auf ihre Sendungen verteilt |
+| Servicegrad | Anteil der Sendungen ohne Zusatztag, also 1 − Anteil der Bahnsendungen |
 
-## Aufbau und Abnahme
+## Aufbau des Projekts
 
 | Ordner | Inhalt |
 |---|---|
-| `src/tk` | Rechenkern (kennt weder Oberfläche noch Agent): Orte, Distanz, Fahrzeug, Emissionen, Kosten, Bahn, Bündelung, Szenarien, Prüfungen, Erklärung, Export |
-| `src/tk/compare.py`, `src/tk/routing.py` | Vergleichsrechnungen für die Karte und Straßenrouten (OpenRouteService, Cache) |
-| `src/tk/agent` | Assistent: Werkzeuge, Orchestrator mit Zahlenprüfung, Spur, Demo-Modus |
-| `src/tk/ui` | Oberfläche (NiceGUI, Leaflet, ECharts) |
+| `src/tk` | Rechenkern ohne Oberfläche: Orte, Distanz, Fahrzeug, Emissionen, Kosten, Bahn, Bündelung, Szenarien, Prüfungen, Erklärungen, Export |
+| `src/tk/compare.py`, `src/tk/routing.py` | Vergleiche für die Karte und Straßenrouten (OpenRouteService mit Cache) |
+| `src/tk/agent` | Assistent: Werkzeuge, Ablauf mit Zahlenprüfung, Protokoll, Demo-Modus |
+| `src/tk/ui` | Oberfläche (NiceGUI, Leaflet, ECharts): Startseite `landing_page.py`, Planer `app.py` und `journey.py`, Ergebnis `results_page.py`, Erklärungen `info_page.py`, Design `theme.py`, Marke `brand.py`, Icons `icons.py` |
 | `scripts` | `make_reference.py` (Referenz aus der Excel), `make_routes.py` (Straßenrouten) |
-| `tests` | Abnahme gegen die Excel, Eigenschaften, Agent, Routing, Export, Kontrast, Platzhalter |
-| `docs` | [Gesamtpaket](docs/Gesamtpaket.md), [Annahmen](docs/Annahmen.md), [Demo-Skript](docs/Demo_Skript.md), [Prompt-Log](docs/prompt_log.md), [Prüfprotokoll](docs/Pruefprotokoll.md) |
+| `tests` | Abnahme gegen die Excel, Eigenschaften, Assistent, Routing, Export, Kontrast, Design-Tokens, Platzhalter |
+| `docs` | [Gesamtpaket](docs/Gesamtpaket.md), [Annahmen](docs/Annahmen.md), [Demo-Skript](docs/Demo_Skript.md), [Prompt-Log](docs/prompt_log.md), [Prüfprotokoll](docs/Pruefprotokoll.md), [Design-System](docs/design-system/PROVENANCE.md) |
 
-Abnahme: `make lint test` grün. Kennzahlen und alle Zeilen der Sendungen, Touren und Routen weichen höchstens 1e-9 von der Excel ab, die Sensitivität höchstens 1e-8; die 20 Prüfungen stimmen. Tests mit Excel-Daten werden ohne Mappe übersprungen (GitHub Actions).
+## Tests und Abnahme
+
+```bash
+make lint test      # ruff, mypy und pytest
+```
+
+Die Abnahme ist bestanden, wenn alle Tests grün sind. Dabei weichen Kennzahlen und alle Zeilen der Sendungen, Touren und Routen höchstens 1e-9 von der Excel ab, die Sensitivität höchstens 1e-8, und die 20 Prüfungen der Excel stimmen. Tests, die die Excel-Mappe brauchen, werden ohne Mappe übersprungen (etwa in GitHub Actions). Weitere Tests prüfen, dass jeder Text mindestens 4,5 : 1 Kontrast hat und im Oberflächen-Code keine festen Farbwerte stehen.
+
+## Design
+
+Ruhig und reduziert: weißer Grund, Navy als einzige Farbfamilie, Tangerine nur für die eine Hauptaktion je Seite, die Schrift Jost für alles. Flächen unterscheiden sich nur durch einen leichten Tonschritt, nicht durch Schatten oder Rahmen. Die Gestaltung folgt der Richtung „The quiet instrument“ aus [taste-skill](https://github.com/Leonxlnx/taste-skill) (Blatt in `.taste-skill/direction.json`) und wurde mit dessen Browser-Prüfung und mit [impeccable](https://github.com/pbakaus/impeccable) geprüft. Farben und Größen kommen nur aus Design-Tokens (`docs/design-system/tk-overrides.css` auf Basis von open-design „warm-editorial“). Das Zeichen der Marke zeigt zwei Linien, die zu einer zusammenlaufen: Sendungen werden gebündelt. Bewegung schaltet sich bei „reduzierter Bewegung“ im Betriebssystem ab.
 
 ## Daten und Lizenzen
 
-Code: MIT-Lizenz (`LICENSE`). Excel-Mappen, Referenz-CSVs und Routen-Cache sind nicht im Repository.
+Code: MIT-Lizenz (`LICENSE`). Excel-Mappen, Referenz-CSVs und der Routen-Cache liegen nicht im Repository.
 
-Postleitzahl- und Ortsdaten: GeoNames, geonames.org, CC BY 4.0. Kartendaten: © OpenStreetMap contributors (ODbL). Routen: © openrouteservice.org by HeiGIT. Schriften: Geist und Instrument Serif, Rückfall Inter (alle SIL OFL 1.1). Weitere Komponenten: [THIRD_PARTY.md](THIRD_PARTY.md).
+Postleitzahl- und Ortsdaten: GeoNames, geonames.org, CC BY 4.0. Kartendaten: © OpenStreetMap contributors (ODbL). Routen: © openrouteservice.org by HeiGIT. Umriss Deutschlands: Natural Earth (gemeinfrei). Schrift: Jost (SIL OFL 1.1). Icons: Lucide (ISC). Design-Grundlage: open-design warm-editorial (Apache 2.0), typeui (MIT). Alle Komponenten: [THIRD_PARTY.md](THIRD_PARTY.md).

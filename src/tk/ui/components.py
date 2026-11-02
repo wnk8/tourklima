@@ -97,6 +97,7 @@ def number_field(
     maximum: float | None = None,
     on_change: Callable[..., Any] | None = None,
     field_id: str | None = None,
+    placeholder: str = "",
 ) -> tuple[ui.element, ui.number, ui.label]:
     """Zahlenfeld: Beschriftung oben, Einheit im Feld, Hilfetext darunter.
 
@@ -121,6 +122,8 @@ def number_field(
             f'dense outlined hide-bottom-space suffix="{html.escape(unit)}" aria-label="{html.escape(label)}"'
         )
         num.classes("w-full")
+        if placeholder:
+            num.props(f'placeholder="{html.escape(placeholder)}"')
         hint = ui.label(help_text).classes("tk-help")
     return box, num, hint
 
@@ -171,20 +174,33 @@ def kpi_stat(
     delta: float | None = None,
     meta: str | None = None,
     tone: str = "mint",
-    on_explain: Callable[[], Any] | None = None,
+    explain_href: str | None = None,
     delta_label: str = "gegen Ist",
 ) -> None:
-    """Kennzahl ohne Karte: Label mit Pastellpunkt, große Zahl, Delta-Pille mit Vorzeichen und Text, Zusatz, Link."""
+    """Kennzahlkarte: Label mit Tonpunkt, Zahl in Serif, Delta-Pille mit Vorzeichen, Zusatz, Link zur Herleitung."""
     with ui.element("div").classes(f"tk-stat tk-tone-{tone}"):
         ui.label(label).classes("tk-stat-label")
         ui.label(value).classes("tk-stat-value")
-        with ui.element("div").classes("tk-stat-meta"):
-            if delta is not None:
-                css = "down" if delta < 0 else "up" if delta > 0 else "flat"
-                ui.label(f"{fmt.percent(delta)} {delta_label}").classes(f"tk-delta-chip {css}")
-            if meta:
-                ui.label(meta)
-        if on_explain:
-            ui.button("Wie berechnet?", on_click=on_explain).props("flat dense no-caps").classes(
-                "tk-link self-start"
-            )
+        if delta is not None or meta:
+            with ui.element("div").classes("tk-stat-meta"):
+                if delta is not None:
+                    css = "down" if delta < 0 else "up" if delta > 0 else "flat"
+                    ui.label(f"{fmt.percent(delta)} {delta_label}").classes(f"tk-delta-chip {css}")
+                if meta:
+                    ui.label(meta)
+        if explain_href:
+            ui.link("Herleitung", explain_href).classes("tk-link").props(f'aria-label="Herleitung {label}"')
+
+
+def choice_card(title: str, meta: str, selected: bool, on_click: Callable[[], Any]) -> ui.element:
+    """Auswahlkarte: ganze Fläche klickbar, Auswahl per aria-pressed (Rahmen in --brand)."""
+    card = (
+        ui.element("button")
+        .classes("tk-choice")
+        .props(f'type="button" aria-pressed="{str(selected).lower()}"')
+    )
+    with card:
+        ui.label(title).classes("tk-choice-title")
+        ui.label(meta).classes("tk-choice-meta")
+    card.on("click", lambda _e: on_click())
+    return card

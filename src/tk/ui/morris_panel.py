@@ -14,9 +14,9 @@ from tk.sensitivity import TARGETS, Screening, load, load_bounds, morris
 from tk.ui import components
 from tk.ui import format as fmt
 from tk.ui.state import Session
-from tk.ui.theme import TOKENS
+from tk.ui.theme import FONT_BODY, TOKENS
 
-FONT = "Geist, Inter, system-ui, sans-serif"
+FONT = FONT_BODY
 
 
 def tornado_chart(screening: Screening, target: str) -> dict[str, Any]:
@@ -81,10 +81,10 @@ class MorrisPanel:
         ).classes("tk-label")
         with ui.row().classes("w-full items-center gap-4 flex-wrap"):
             ui.toggle(TARGETS, value=self.target, on_change=lambda e: self._set_target(e.value)).props(
-                "dense no-caps unelevated toggle-color=primary"
+                "dense no-caps unelevated toggle-color=dark"
             )
             self.button = ui.button("Für den aktuellen Stand neu rechnen", on_click=self.recompute).props(
-                "outline no-caps color=primary"
+                "outline no-caps color=dark"
             )
         self.box = ui.column().classes("w-full gap-2")
         self.render()

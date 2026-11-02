@@ -18,10 +18,10 @@ from tk.models import Assumptions, Result, Tour
 from tk.ui import components
 from tk.ui import format as fmt
 from tk.ui.map_view import RelationView, draw_tour, relations, short_name, start_colors
-from tk.ui.theme import MAP_LINES, SELECTION_COLORS, TOKENS
+from tk.ui.theme import FONT_BODY, MAP_LINES, SELECTION_COLORS, TOKENS
 
 MAX_ROUTES = len(SELECTION_COLORS)
-FONT = "Geist, Inter, system-ui, sans-serif"
+FONT = FONT_BODY
 
 OUTCOMES: tuple[tuple[str, str], ...] = (
     ("Lkw einzeln", TOKENS["muted"]),
@@ -144,7 +144,7 @@ def sankey_chart(result: Result, scenario: str, sources: list[tuple[str, str, li
                 "nodeGap": 10,
                 "data": nodes,
                 "links": links,
-                "lineStyle": {"color": "gradient", "opacity": 0.35},
+                "lineStyle": {"color": "target", "opacity": 0.35},
                 "label": {"color": TOKENS["text"], "fontSize": 12},
                 "emphasis": {"focus": "adjacency"},
             }
@@ -315,7 +315,7 @@ class RouteCompare:
                     {"auto": f"Automatisch ({scenario})", "eigen": "Eigene Gruppe"},
                     value=self.bundle_mode,
                     on_change=lambda e: self._set_bundle(mode=e.value),
-                ).props("dense no-caps unelevated toggle-color=primary")
+                ).props("dense no-caps unelevated toggle-color=dark")
             if self.bundle_mode == "auto":
                 tours = self._bundle_tours(result)
                 bundled = [t for t in tours if t.gebuendelt]
@@ -331,7 +331,7 @@ class RouteCompare:
                             ui.button(
                                 f"Tour {t.tour_nr}: {t.sendungen} Sendungen, {t.fahrzeug}",
                                 on_click=lambda _e, n=t.tour_nr: self.on_tour(n),
-                            ).props("outline dense no-caps color=primary")
+                            ).props("outline dense no-caps color=dark")
 
                 buttons(bundled[:12])
                 if len(bundled) > 12:
@@ -358,7 +358,7 @@ class RouteCompare:
                 {"tag": "Gleicher Tag", "fenster": "Zeitfenster"},
                 value=self.window_mode,
                 on_change=lambda e: self._set_bundle(window=e.value),
-            ).props("dense no-caps unelevated toggle-color=primary")
+            ).props("dense no-caps unelevated toggle-color=dark")
             if self.window_mode == "fenster":
                 ui.slider(
                     min=1,

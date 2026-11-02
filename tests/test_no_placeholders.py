@@ -19,7 +19,13 @@ SKIP_DIRS = {
     ".nicegui",
 }
 # Diese Dateien nennen die verbotenen Wörter als Regel.
-SKIP_FILES = {"docs/Gesamtpaket.md", "CLAUDE.md", "tests/test_no_placeholders.py"}
+SKIP_FILES = {
+    "docs/Gesamtpaket.md",
+    "CLAUDE.md",
+    "tests/test_no_placeholders.py",
+    # Third-party package, kept unchanged (docs/design-system/PROVENANCE.md); names "Lorem ipsum" as a rule.
+    ".claude/skills/typeui-fundamentals/typography-principles.md",
+}
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".yml", ".yaml", ".txt", ".json", ".css", ".html", ".js", ""}
 
 

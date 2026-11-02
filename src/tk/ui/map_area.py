@@ -202,7 +202,7 @@ class DetailPanel:
                             ui.button(
                                 f"Tour {t.tour_nr}: {t.sendungen} Sendungen, {t.fahrzeug}",
                                 on_click=lambda _e, n=t.tour_nr: self.on_tour(n),
-                            ).props("outline dense no-caps color=primary")
+                            ).props("outline dense no-caps color=dark")
 
                 buttons(shown)
                 if rest:
@@ -234,8 +234,8 @@ class RoadView:
                 self.map, self.view = _new_map(result)
                 _legend(
                     [
-                        ("luft", "Luftlinie (Rechnung: × I01)"),
-                        ("strasse", "Straßenroute Lkw (ORS driving-hgv)"),
+                        ("luft", "Luftlinie"),
+                        ("strasse", "Straßenroute Lkw"),
                     ]
                 )
                 ui.label(ATTRIBUTION).classes("tk-footer")
@@ -300,7 +300,7 @@ class RoadView:
                 )
             if routed < len(rows):
                 ui.button("Fehlende Routen abrufen", on_click=self.fetch_missing).props(
-                    "outline no-caps color=primary"
+                    "outline no-caps color=dark"
                 ).set_enabled(ors_client() is not None)
         self.table_box.clear()
         with self.table_box:
@@ -362,17 +362,14 @@ class TourView:
                 .props("dense outlined")
                 .style("min-width:360px")
             )
-            ui.label(
-                "Gebündelte Touren zuerst; Reihenfolge der Stopps nur zur Darstellung (nächster Nachbar)."
-            ).classes("tk-label")
         with ui.row().classes("w-full gap-4 no-wrap tk-two-col items-start"):
             with ui.column().classes("flex-1 min-w-0 gap-1"):
                 self.map, self.view = _new_map(result)
                 _legend(
                     [
-                        ("ist", "Ist: je Ziel eine Einzelfahrt"),
+                        ("ist", "Ist: Einzelfahrten"),
                         ("lkw", "Plan: Sammeltour"),
-                        ("luft", "Plan schematisch (keine Straßenroute im Cache)"),
+                        ("luft", "Plan, schematisch"),
                     ]
                 )
             with ui.column().classes("gap-2").style("width:460px;flex-shrink:0"):
@@ -449,7 +446,7 @@ class TourView:
                 ).classes("tk-label")
             elif ors_client() is not None:
                 ui.button("Straßenroute dieser Tour abrufen", on_click=lambda: self.fetch(tour_nr)).props(
-                    "outline dense no-caps color=primary"
+                    "outline dense no-caps color=dark"
                 )
             ui.label("Bündelungsbedingungen (Touren AI)").classes("tk-section")
             for c in comp.bedingungen:
@@ -479,47 +476,51 @@ class TourView:
 
 
 class MapArea:
-    """Tabs Vorher/Nachher, Straße gegen Luftlinie, Touren; darunter das Relationsdetail."""
+    """Karte (Vorher/Nachher mit Routenvergleich und Relationsdetail), Straße und Touren.
 
-    def __init__(self, page: Any, result: Result) -> None:
+    Die Ergebnisseite legt je Ansicht einen Tab an und übergibt die Container; es gibt keine eigene
+    Tab-Ebene. ``show_tab`` wechselt den Tab der Seite (Touren aus einer Relation öffnen).
+    """
+
+    def __init__(
+        self,
+        page: Any,
+        result: Result,
+        map_box: ui.element,
+        road_box: ui.element,
+        tour_box: ui.element,
+        show_tab: Callable[[str], None],
+    ) -> None:
         self.page = page
         self.result = result
         self.scenario = page.s.scenario
-        with ui.tabs().props("dense no-caps align=left").classes("w-full") as tabs:
-            self.t_map = ui.tab("Vorher / Nachher")
-            self.t_road = ui.tab("Straße gegen Luftlinie")
-            self.t_tour = ui.tab("Touren")
-        self.panels = (
-            ui.tab_panels(tabs, value=self.t_map, on_change=self._tab_changed)
-            .classes("w-full")
-            .props("animated=false keep-alive")
-        )
-        with self.panels:
-            with ui.tab_panel(self.t_map).classes("p-0 pt-2"):
-                self.compare = MapView(result)
-            with ui.tab_panel(self.t_road).classes("p-0 pt-2"):
-                self.road = RoadView(result, page)
-            with ui.tab_panel(self.t_tour).classes("p-0 pt-2"):
-                self.tours = TourView(result, page)
-        ui.separator().classes("my-2")
-        self.routes = RouteCompare(self.compare.set_highlight, page.set_route_param, self.open_tour)
-        ui.separator().classes("my-2")
-        self.detail = DetailPanel(self.open_tour)
+        self.show_tab = show_tab
+        with map_box:
+            self.compare = MapView(result)
+            self.detail = DetailPanel(self.open_tour)
+            # Route comparison and the flow chart are extra depth: folded away so the map reads first.
+            self.more = ui.expansion("Routen vergleichen und Verbleib der Sendungen").classes(
+                "w-full tk-more"
+            )
+            with self.more:
+                self.routes = RouteCompare(self.compare.set_highlight, page.set_route_param, self.open_tour)
+        with road_box:
+            self.road = RoadView(result, page)
+        with tour_box:
+            self.tours = TourView(result, page)
         self._selected: str | None = None
-
-    async def _tab_changed(self, _e: Any) -> None:
-        if self.panels.value == self.t_road or self.panels.value == "Straße gegen Luftlinie":
-            await self.road.settle()
-        elif self.panels.value == self.t_tour or self.panels.value == "Touren":
-            await self.tours.settle()
 
     async def probe_tiles(self) -> None:
         await self.compare.probe_tiles()
 
-    async def settle(self) -> None:
-        """Nach dem Einblenden des umgebenden Tabs alle sichtbaren Karten neu vermessen."""
-        await self.compare.settle()
-        await self._tab_changed(None)
+    async def settle(self, tab: str = "karte") -> None:
+        """Nach dem Einblenden eines Tabs dessen Karten neu vermessen."""
+        if tab == "strasse":
+            await self.road.settle()
+        elif tab == "touren":
+            await self.tours.settle()
+        else:
+            await self.compare.settle()
 
     def update(self, result: Result, scenario: str) -> None:
         self.result, self.scenario = result, scenario
@@ -537,6 +538,6 @@ class MapArea:
             self.detail.show(self.result, key, self.scenario, self.page.s.params)
 
     def open_tour(self, tour_nr: int) -> None:
-        self.panels.set_value(self.t_tour)
+        self.show_tab("touren")
         self.tours.select.set_value(tour_nr)
         self.tours.show(tour_nr)

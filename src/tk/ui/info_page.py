@@ -1,7 +1,8 @@
-"""Seite Info: Erklärung der Kennzahlen, Annahmen und Quellen, Prüfungen, Sensitivität, Agent-Spur.
+"""Seite So funktioniert's (/info): alle Erklärungen. Ablauf, Funktionen, Methodik mit Fragen, Kennzahlen,
+Annahmen und Quellen, Prüfungen, Sensitivität, Assistent-Protokoll.
 
 Zeigt denselben Stand wie Rechnen und Ergebnis (Sitzung je Browser). Tab per
-``?tab=erklaerung|annahmen|pruefungen|sensitivitaet|agent``, Kennzahl per ``?k=``.
+``?tab=ablauf|funktionen|methodik|erklaerung|annahmen|pruefungen|sensitivitaet|agent``, Kennzahl per ``?k=``.
 """
 
 from __future__ import annotations
@@ -17,23 +18,93 @@ from tk.scenarios import calculate, parse_change, sensitivity_row, with_changes
 from tk.ui import components
 from tk.ui import format as fmt
 from tk.ui.agent_panel import render_trace
-from tk.ui.layout import end, hero, nav, steps
+from tk.ui.landing_page import credits
+from tk.ui.layout import end, nav, page_head
 from tk.ui.morris_panel import MorrisPanel
 from tk.ui.state import Session, reference, snapshot
 from tk.ui.theme import apply_theme
 
 TABS = {
-    "erklaerung": "Erklärung",
+    "ablauf": "Ablauf",
+    "funktionen": "Funktionen",
+    "methodik": "Methodik und Fragen",
+    "erklaerung": "Kennzahlen erklärt",
     "annahmen": "Annahmen und Quellen",
     "pruefungen": "Prüfungen",
     "sensitivitaet": "Sensitivität",
-    "agent": "Agent-Spur",
+    "agent": "Assistent-Protokoll",
 }
-"""Tabs der Info-Seite; der Schlüssel ist der Wert für ``?tab=``."""
+"""Tabs der Seite So funktioniert's; der Schlüssel ist der Wert für ``?tab=``."""
+
+STEPS = (
+    ("Sendungen erfassen", "Der Planer ist eine Seite mit vier Abschnitten; die Linie links zeigt, wie weit du bist, "
+     "und der nächste offene Abschnitt ist hervorgehoben. Im ersten Abschnitt Beispieldaten laden, eine CSV- oder "
+     "XLSX-Datei hochladen, Zeilen aus Excel einfügen, eine Sendung im Formular eingeben oder sie in eigenen Worten "
+     "beschreiben. Jede Zeile wird sofort geprüft.",
+     "Planer öffnen", "/rechnen?schritt=1"),
+    ("Prüfen", "Der Planer zeigt, wie viele Sendungen gültig sind, und listet fehlerhafte Zeilen mit der Meldung "
+     "aus Spalte I der Excel. Fehlerhafte Zeilen rechnen nicht mit; sie lassen sich entfernen oder korrigieren.",
+     "Zur Prüfung", "/rechnen?schritt=2"),
+    ("Regeln festlegen", "Bahn-Mindestdistanz, Kostentoleranz und Zusatzlaufzeit der Bahn stehen vorne, die übrigen "
+     "Parameter unter Weitere Regeln. Jeder Wert startet mit dem Standard aus Assumptions.",
+     "Regeln ansehen", "/rechnen?schritt=3"),
+    ("Ergebnis vergleichen", "Nach den Regeln öffnet der Planer das Ergebnis: Kernzahl, Kennzahlen gegen den Einzelversand, "
+     "Karte, Touren, Straßenrouten, Szenarien und die Tabelle je Sendung; von dort geht der Export zurück in die Excel.", "Ergebnis ansehen",
+     "/ergebnis"),
+)  # fmt: skip
+"""Ablauf: Titel, Text, Linktext, Ziel."""
+
+FEATURES = (
+    ("M2 Bündelung", "Next-Fit je Tag und Startort fasst Sendungen zu Sammeltouren. Es fährt das kleinste "
+     "Fahrzeug, in das Gewicht und Paletten passen.", "Touren ansehen", "/ergebnis?tab=touren"),
+    ("M3 Bahnverlagerung", "Ab der Mindestdistanz A01 prüft M3 die Bahn mit Vor- und Nachlauf. Verlagert wird "
+     "nur, was Laufzeit und Kostengrenze einhält.", "Szenarien vergleichen", "/ergebnis?tab=szenarien"),
+    ("Karte und Routenvergleich", "Vorher und Nachher auf einer Karte, je Relation mit Fahrzeugwahl. Eigene "
+     "Bündel nach Tag oder Zeitfenster bilden.", "Karte öffnen", "/ergebnis?tab=karte"),
+    ("Nachvollziehbar", "Jede Kennzahl mit Formel, Annahmen, Datenquelle und Systemgrenze. Prüfungen "
+     "gleichen jede Zahl mit der Excel v11 ab.", "Prüfungen ansehen", "/info?tab=pruefungen"),
+    ("Sensitivität", "Das Morris-Screening zeigt, welche Annahme CO₂e, Kosten und Servicegrad am "
+     "stärksten bewegt.", "Sensitivität ansehen", "/info?tab=sensitivitaet"),
+    ("Freitext-Assistent", "Sendungen in eigenen Worten beschreiben. Der Assistent legt sie an, gerechnet "
+     "wird ausschließlich im Rechenkern.", "Assistent nutzen", "/rechnen?schritt=1"),
+)  # fmt: skip
+"""Funktionen: Titel, Text, Linktext, Ziel."""
+
+METHOD = (
+    "Emissionen nach GLEC Framework, ISO 14083 und DIN EN 16258. Distanz aus Eingabe, Relationstabelle oder "
+    "Luftlinie × Straßenfaktor I01. Fehlende Daten erscheinen als nicht berechenbar, nie als geschätzter Wert."
+)
+
+FAQ = (
+    ("Was bedeutet die Linienbreite auf der Karte?",
+     "Die Breite zeigt die Lkw-km je Relation, links und rechts auf derselben Skala. Bahnlinien sind gestrichelt; "
+     "ihre Breite zeigt die verlagerten Lkw-km. Alle Linien sind Luftlinien zwischen PLZ-Schwerpunkten, also schematisch."),
+    ("Warum rechnet die App mit Luftlinie statt Straßen-km?",
+     "Wie die Excel: Luftlinie × I01 (Straßenfaktor). Der Tab Straße zeigt echte Lkw-Routen von OpenRouteService "
+     "daneben. Im Planer unter Weitere Regeln lässt sich die Variante Straßen-km einschalten; die Referenzwerte "
+     "der Excel gelten dann nicht."),
+    ("In welcher Reihenfolge fährt eine Sammeltour ihre Stopps?",
+     "Die Reihenfolge auf der Karte dient nur der Darstellung (nächster Nachbar). Gerechnet wird mit der längsten "
+     "Distanz der Tour und dem Umwegzuschlag A10 je zusätzlichem Stopp. Gebündelte Touren stehen in der Liste vorne."),
+    ("Warum kosten M2 und M3 gleich viel?",
+     "Mit A07 = 0 kostet die Bahn so viel wie der Lkw-Einzelversand der Sendung, und M2 führt die Bahn-Sendungen "
+     "mit genau diesen Einzelkosten. Dann sind die Gesamtkosten beider Szenarien gleich."),
+    ("Was macht der Assistent mit meiner Beschreibung?",
+     "Er übernimmt nur Werte, die in der Beschreibung genannt sind, ruft den Rechenkern auf und nennt nur Zahlen "
+     "aus dessen Ausgaben. Jede andere Zahl wird verworfen; eine Aufforderung zum Schätzen lehnt er ab. Jeder "
+     "Werkzeugaufruf steht im Assistent-Protokoll."),
+    ("Welche Spalten braucht eine Datei?",
+     "Die Spalten A bis H wie im Blatt Input: Datum, Start, Ziel, Gewicht kg, Sendungs-ID, Entfernung km, "
+     "Paletten, Fracht €. Die Kopfzeile ist optional, CSV mit Semikolon."),
+    ("Was heißt Servicegrad?",
+     "Servicegrad = 1 − Anteil der Bahn-Sendungen mit Zusatzlaufzeit. Die Bahn braucht länger, deshalb sinkt der "
+     "Servicegrad, wenn M3 mehr verlagert."),
+)  # fmt: skip
+"""Fragen und Antworten (Muster typeui faq): Erklärungen, die auf Planer und Ergebnis nicht stehen."""
 
 
 class InfoPage:
-    """Eine Sitzung der Seite Info."""
+    """Eine Sitzung der Seite So funktioniert's."""
 
     def __init__(self, session: Session) -> None:
         self.s = session
@@ -45,24 +116,34 @@ class InfoPage:
         if key in SPEC:
             self.explain_key = key
         with ui.column().classes("tk-page w-full"):
-            steps(0, self.s)
-            title, _, _, sub, _ = hero("Info", "gerechnet")
-            title.set_text("So wird ")
-            sub.set_text(
-                "Formeln, Annahmen mit Quelle, Prüfungen gegen die Excel v11 und die Werkzeugaufrufe des "
-                "Assistenten zum aktuellen Stand."
-            )
+            page_head("So rechnet TourKlima")
             with ui.element("div").classes("tk-docs tk-reveal").style("--delay:100ms"):
                 with ui.tabs().props('vertical dense no-caps aria-label="Themen"') as tabs:
                     handles = {k: ui.tab(k, label) for k, label in TABS.items()}
-                start = handles.get(tab or "", handles["erklaerung"])
+                start = handles.get(tab or "", handles["ablauf"])
                 with (
                     ui.tab_panels(tabs, value=start).classes("w-full bg-transparent").props("animated=false")
                 ):
+                    with ui.tab_panel(handles["ablauf"]):
+                        self._cards(STEPS, numbered=True)
+                    with ui.tab_panel(handles["funktionen"]):
+                        self._cards(FEATURES, numbered=False)
+                    with ui.tab_panel(handles["methodik"]):
+                        self._method()
                     with ui.tab_panel(handles["erklaerung"]):
                         self.explain_box = ui.column().classes("w-full gap-2")
                     with ui.tab_panel(handles["annahmen"]):
                         self.assumption_box = ui.column().classes("w-full gap-2")
+                        if credits():
+                            with (
+                                ui.column()
+                                .classes("w-full gap-2")
+                                .props('id="bildnachweise"')
+                                .style("margin-top:48px")
+                            ):
+                                ui.label("Bildnachweise").classes("tk-title")
+                                for line in credits():
+                                    ui.label(line).classes("tk-help")
                     with ui.tab_panel(handles["pruefungen"]):
                         self.check_box = ui.column().classes("w-full gap-2")
                     with ui.tab_panel(handles["sensitivitaet"]):
@@ -71,6 +152,29 @@ class InfoPage:
                         self.trace_box = ui.column().classes("w-full gap-2")
             end(self.s)
         self.refresh_all()
+
+    @staticmethod
+    def _cards(items: tuple[tuple[str, str, str, str], ...], numbered: bool) -> None:
+        # Order shows by position; an ordered list carries it for assistive tech, no 01/02 labels.
+        with ui.element("ol" if numbered else "div").classes("tk-cols"):
+            for title, text, link, href in items:
+                with ui.element("li" if numbered else "div").classes("tk-col"):
+                    ui.label(title).classes("tk-col-title")
+                    ui.label(text).classes("tk-col-text")
+                    ui.link(link, href).classes("tk-link")
+
+    @staticmethod
+    def _method() -> None:
+        with ui.column().classes("w-full gap-6"):
+            ui.label(METHOD).classes("tk-prose")
+            ui.link("Annahmen und Quellen ansehen", "/info?tab=annahmen").classes("tk-link")
+            ui.label("Häufige Fragen").classes("tk-title")
+            with ui.column().classes("w-full gap-0"):
+                for question, answer in FAQ:
+                    with (
+                        ui.expansion(question).classes("w-full").style("border-bottom:1px solid var(--line)")
+                    ):
+                        ui.label(answer).classes("tk-prose").style("padding:0 4px 16px")
 
     def refresh_all(self) -> None:
         r = self.s.result
@@ -225,7 +329,7 @@ class InfoPage:
 
             render(await run.io_bound(work))
 
-        ui.button("Mit Python nachrechnen", on_click=recompute).props("outline no-caps color=primary")
+        ui.button("Mit Python nachrechnen", on_click=recompute).props("outline no-caps color=dark")
         render(None)
         ui.separator().classes("my-4")
         MorrisPanel(self.s)

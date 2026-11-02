@@ -18,3 +18,8 @@ data/reference/given/
 data/reference/*.csv
 data/cache/
 data/routes/
+
+# taste-skill: keep the direction sheets, not the inspector screenshots
+.taste-skill/inspect*/
+# Photos fetched during the redesign; the app no longer shows any (credits in credits.json if reused)
+src/tk/assets/photos/

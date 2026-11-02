@@ -35,18 +35,19 @@ def build_agent_input(page: Page, box: ui.column) -> None:
         page.s.agent_trace = Trace()
     page.agent_ctx = AgentContext(model=page.s.model)  # type: ignore[attr-defined]
     with box:
-        ui.label(
-            "Sendungen in Worten beschreiben. Der Agent übernimmt nur genannte Werte, rechnet nie selbst "
-            "und nennt nur Zahlen aus dem Rechenkern."
-        ).classes("tk-label")
         _, mode = _provider("")
         mode_label = ui.label(f"Modus: {mode}").classes("tk-label")
-        text = ui.textarea("Anfrage").props("outlined dense rows=3").classes("w-full")
+        text = (
+            ui.textarea(placeholder="z. B. 800 kg von Mannheim nach Hamburg am 12.11.2026")
+            .props('outlined rows=3 aria-label="Anfrage"')
+            .classes("w-full")
+        )
         with ui.row().classes("gap-1 flex-wrap"):
             for case in CASES.values():
                 ui.button(
                     str(case["titel"]), on_click=lambda c=case: text.set_value(str(c["anfrage"]))
                 ).props("flat dense no-caps color=primary")
+        send_btn = ui.button("Senden").props("outline no-caps color=dark").classes("self-start")
         answer_box = ui.column().classes("w-full gap-2")
 
         async def send() -> None:
@@ -66,7 +67,7 @@ def build_agent_input(page: Page, box: ui.column) -> None:
                 answer_box.clear()
                 with answer_box:
                     components.error_state(
-                        f"Agent nicht erreichbar: {exc}", "Demo-Fall wählen oder Eingabe über das Formular."
+                        f"Agent nicht erreichbar: {exc}", "Vorlage wählen oder die Sendung einzeln eingeben."
                     )
                 return
             if result is None:
@@ -86,15 +87,17 @@ def build_agent_input(page: Page, box: ui.column) -> None:
                     # Model text as Markdown; HTML in the model output is escaped first.
                     ui.markdown(html.escape(answer.text, quote=False)).classes("tk-card w-full")
                 else:
-                    components.error_state(answer.text, "Spur prüfen; Zahlen stehen in den Werkzeugausgaben.")
+                    components.error_state(
+                        answer.text, "Assistent-Protokoll prüfen; Zahlen stehen in den Werkzeugausgaben."
+                    )
                 if ctx.arbeitsliste:
                     ui.button(
                         f"{len(ctx.arbeitsliste)} Sendung(en) in die Eingabe übernehmen",
                         on_click=lambda: page.set_shipments(ctx.arbeitsliste, replace=False, origin="Agent"),
-                    ).props("unelevated no-caps color=primary")
-                ui.link("Werkzeugaufrufe ansehen (Info, Agent-Spur)", "/info?tab=agent").classes("tk-link")
+                    ).props("outline no-caps color=dark")
+                ui.link("Assistent-Protokoll ansehen", "/info?tab=agent").classes("tk-link")
 
-        ui.button("Senden", on_click=send).props("unelevated no-caps color=primary")
+        send_btn.on_click(send)
 
 
 def _short(value: Any) -> str:
@@ -108,7 +111,7 @@ def render_trace(session: Session, box: ui.column) -> None:
     with box:
         if trace is None or not trace.entries:
             components.empty_state(
-                "Noch keine Agent-Anfrage. Seite Rechnen, Abschnitt Sendungen, Tab Freitext."
+                "Noch keine Anfrage an den Assistenten. Planer, Schritt Sendungen, In Worten."
             )
             return
         ui.label("Chronologische Werkzeugaufrufe mit Ein- und Ausgabe.").classes("tk-label")
