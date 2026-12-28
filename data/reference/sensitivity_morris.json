@@ -1,11 +1,11 @@
 {
  "trajektorien": 20,
  "stufen": 4,
- "laeufe": 240,
+ "laeufe": 220,
  "seed": 1,
  "basis": {
-  "delta_co2_m3": -0.533120205179515,
-  "delta_kosten_m3": -0.24945269891684974,
+  "delta_co2_m3": -0.5079088133581302,
+  "delta_kosten_m3": -0.17910198824019863,
   "servicegrad_m3": 0.7568402471315092
  },
  "effekte": {
@@ -16,29 +16,9 @@
     "name": "Bahn-Mindestdistanz (Ø Sendungsdistanz)",
     "min": 300.0,
     "max": 700.0,
-    "mu_star": 0.2641250562952873,
-    "sigma": 0.2876543454037512,
-    "mu_star_conf": 0.12980485764063823
-   },
-   {
-    "parameter": "a10_umweg",
-    "kennung": "A10",
-    "name": "Umweg-Zuschlag je zusätzlichem Stopp (Bündelung)",
-    "min": 0.1,
-    "max": 0.3,
-    "mu_star": 0.20073579120287252,
-    "sigma": 0.0912746615456942,
-    "mu_star_conf": 0.03776534421901857
-   },
-   {
-    "parameter": "a07_bahn_aufschlag",
-    "kennung": "A07",
-    "name": "Bahn-Kostenaufschlag auf die Ist-Frachtkosten",
-    "min": 0.0,
-    "max": 0.2,
-    "mu_star": 0.12551392882319384,
-    "sigma": 0.23775138241689395,
-    "mu_star_conf": 0.11300388542768346
+    "mu_star": 0.277549615638147,
+    "sigma": 0.28852669652413,
+    "mu_star_conf": 0.12536733746282336
    },
    {
     "parameter": "a08_kosten_tol",
@@ -46,9 +26,19 @@
     "name": "Zulässige Kostensteigerung je Maßnahme",
     "min": 0.0,
     "max": 0.2,
-    "mu_star": 0.11906035800029616,
-    "sigma": 0.16403144571111442,
-    "mu_star_conf": 0.07056320557232802
+    "mu_star": 0.2713304273660226,
+    "sigma": 0.31994352723040764,
+    "mu_star_conf": 0.14463199068670723
+   },
+   {
+    "parameter": "a07_bahn_aufschlag",
+    "kennung": "A07",
+    "name": "Bahn-Kostenaufschlag auf die Frachtkosten im Einzelversand",
+    "min": 0.0,
+    "max": 0.2,
+    "mu_star": 0.22886908365533146,
+    "sigma": 0.3245775934470581,
+    "mu_star_conf": 0.1278765235748499
    },
    {
     "parameter": "a11_alpha",
@@ -56,9 +46,9 @@
     "name": "Lastunabhängiger Verbrauchsanteil (α)",
     "min": 0.8,
     "max": 1.0,
-    "mu_star": 0.07217017306401988,
-    "sigma": 0.026422517196488197,
-    "mu_star_conf": 0.009736273253286647
+    "mu_star": 0.060409063646547266,
+    "sigma": 0.019616267906001336,
+    "mu_star_conf": 0.008662343697853814
    },
    {
     "parameter": "i01_strassenfaktor",
@@ -66,9 +56,9 @@
     "name": "Straßenfaktor (Straßenentfernung / Luftlinie)",
     "min": 1.1,
     "max": 1.4,
-    "mu_star": 0.0501898316865159,
-    "sigma": 0.07042652492092835,
-    "mu_star_conf": 0.02421320185723576
+    "mu_star": 0.05982496333325317,
+    "sigma": 0.07812106686281817,
+    "mu_star_conf": 0.035287508536998885
    },
    {
     "parameter": "a02_vnl_km",
@@ -76,19 +66,9 @@
     "name": "Lkw-Vor- und Nachlauf je Bahnverlagerung (gesamt)",
     "min": 50.0,
     "max": 150.0,
-    "mu_star": 0.013960250628243678,
-    "sigma": 0.02094777473993438,
-    "mu_star_conf": 0.007921333935759172
-   },
-   {
-    "parameter": "bahn_elektrisch_g_tkm",
-    "kennung": "B3.5",
-    "name": "Bahn (elektrische Traktion)",
-    "min": 8.64,
-    "max": 12.96,
-    "mu_star": 0.0008223753145385371,
-    "sigma": 0.0010374679072419114,
-    "mu_star_conf": 0.000411340571022194
+    "mu_star": 0.012250118115866454,
+    "sigma": 0.02205899527795315,
+    "mu_star_conf": 0.008960932649940748
    },
    {
     "parameter": "a12_diesel_kg_co2_je_kg",
@@ -96,9 +76,9 @@
     "name": "Emissionsfaktor Diesel (WTW)",
     "min": 3.98,
     "max": 4.4,
-    "mu_star": 0.0008197695419807332,
-    "sigma": 0.0024192856595884743,
-    "mu_star_conf": 0.0011419467970767345
+    "mu_star": 0.001771654366028158,
+    "sigma": 0.002783542342927297,
+    "mu_star_conf": 0.001186688689413926
    },
    {
     "parameter": "a09_schwelle",
@@ -106,9 +86,19 @@
     "name": "Schwelle für schlecht ausgelastete Touren",
     "min": 0.4,
     "max": 0.6,
-    "mu_star": 0.0005661237053117968,
-    "sigma": 0.0003591307270381217,
-    "mu_star_conf": 0.00013572469763812163
+    "mu_star": 0.0014560938260088751,
+    "sigma": 0.0010958002707352789,
+    "mu_star_conf": 0.0004287697076850732
+   },
+   {
+    "parameter": "bahn_elektrisch_g_tkm",
+    "kennung": "B3.5",
+    "name": "Bahn (elektrische Traktion)",
+    "min": 8.64,
+    "max": 12.96,
+    "mu_star": 0.0009238798984587376,
+    "sigma": 0.0013542779691488576,
+    "mu_star_conf": 0.0004757421351754077
    },
    {
     "parameter": "a14_kg_je_palette",
@@ -123,14 +113,14 @@
   ],
   "delta_kosten_m3": [
    {
-    "parameter": "a10_umweg",
-    "kennung": "A10",
-    "name": "Umweg-Zuschlag je zusätzlichem Stopp (Bündelung)",
-    "min": 0.1,
-    "max": 0.3,
-    "mu_star": 0.25596380969332105,
-    "sigma": 0.12131849598084067,
-    "mu_star_conf": 0.047796483474191076
+    "parameter": "a08_kosten_tol",
+    "kennung": "A08",
+    "name": "Zulässige Kostensteigerung je Maßnahme",
+    "min": 0.0,
+    "max": 0.2,
+    "mu_star": 0.17149518087008617,
+    "sigma": 0.20148729126406326,
+    "mu_star_conf": 0.08963922645758143
    },
    {
     "parameter": "a01_bahn_grenze_km",
@@ -138,39 +128,19 @@
     "name": "Bahn-Mindestdistanz (Ø Sendungsdistanz)",
     "min": 300.0,
     "max": 700.0,
-    "mu_star": 0.14754507399039457,
-    "sigma": 0.20024604053940404,
-    "mu_star_conf": 0.07726991034571164
+    "mu_star": 0.1305099121476796,
+    "sigma": 0.13803627150607956,
+    "mu_star_conf": 0.05966800039549035
    },
    {
     "parameter": "a07_bahn_aufschlag",
     "kennung": "A07",
-    "name": "Bahn-Kostenaufschlag auf die Ist-Frachtkosten",
+    "name": "Bahn-Kostenaufschlag auf die Frachtkosten im Einzelversand",
     "min": 0.0,
     "max": 0.2,
-    "mu_star": 0.10595864571835759,
-    "sigma": 0.16638552325984085,
-    "mu_star_conf": 0.058650793827800536
-   },
-   {
-    "parameter": "a08_kosten_tol",
-    "kennung": "A08",
-    "name": "Zulässige Kostensteigerung je Maßnahme",
-    "min": 0.0,
-    "max": 0.2,
-    "mu_star": 0.09948553664705131,
-    "sigma": 0.16909640667306408,
-    "mu_star_conf": 0.07001870157261782
-   },
-   {
-    "parameter": "a11_alpha",
-    "kennung": "A11",
-    "name": "Lastunabhängiger Verbrauchsanteil (α)",
-    "min": 0.8,
-    "max": 1.0,
-    "mu_star": 0.0409922504669726,
-    "sigma": 0.03234782223681041,
-    "mu_star_conf": 0.014951118838960926
+    "mu_star": 0.12504393604363132,
+    "sigma": 0.1689728065724349,
+    "mu_star_conf": 0.05720204448616819
    },
    {
     "parameter": "i01_strassenfaktor",
@@ -178,9 +148,19 @@
     "name": "Straßenfaktor (Straßenentfernung / Luftlinie)",
     "min": 1.1,
     "max": 1.4,
-    "mu_star": 0.03936144285436879,
-    "sigma": 0.05915849497916047,
-    "mu_star_conf": 0.022195669325873617
+    "mu_star": 0.034936247482271844,
+    "sigma": 0.04529598203137939,
+    "mu_star_conf": 0.020687283821924623
+   },
+   {
+    "parameter": "a11_alpha",
+    "kennung": "A11",
+    "name": "Lastunabhängiger Verbrauchsanteil (α)",
+    "min": 0.8,
+    "max": 1.0,
+    "mu_star": 0.015645070919785363,
+    "sigma": 0.0063778812494438356,
+    "mu_star_conf": 0.0029238127109769696
    },
    {
     "parameter": "a09_schwelle",
@@ -188,9 +168,9 @@
     "name": "Schwelle für schlecht ausgelastete Touren",
     "min": 0.4,
     "max": 0.6,
-    "mu_star": 0.0007100983317034181,
-    "sigma": 0.0003684442882954597,
-    "mu_star_conf": 0.0001289327921515192
+    "mu_star": 0.002575053734173585,
+    "sigma": 0.001829071949033535,
+    "mu_star_conf": 0.0007384564441722849
    },
    {
     "parameter": "a02_vnl_km",
@@ -240,19 +220,9 @@
     "name": "Bahn-Mindestdistanz (Ø Sendungsdistanz)",
     "min": 300.0,
     "max": 700.0,
-    "mu_star": 0.2860326566637247,
-    "sigma": 0.2985775540120122,
-    "mu_star_conf": 0.12782029191301397
-   },
-   {
-    "parameter": "a07_bahn_aufschlag",
-    "kennung": "A07",
-    "name": "Bahn-Kostenaufschlag auf die Ist-Frachtkosten",
-    "min": 0.0,
-    "max": 0.2,
-    "mu_star": 0.12031112091791704,
-    "sigma": 0.22457060252246763,
-    "mu_star_conf": 0.10676690695177288
+    "mu_star": 0.2843446601941747,
+    "sigma": 0.30035796429697886,
+    "mu_star_conf": 0.1300155322275577
    },
    {
     "parameter": "a08_kosten_tol",
@@ -260,9 +230,19 @@
     "name": "Zulässige Kostensteigerung je Maßnahme",
     "min": 0.0,
     "max": 0.2,
-    "mu_star": 0.10879302736098855,
-    "sigma": 0.16505423342076056,
-    "mu_star_conf": 0.06955017382477219
+    "mu_star": 0.2760370697263902,
+    "sigma": 0.3507047498227922,
+    "mu_star_conf": 0.15854676296186004
+   },
+   {
+    "parameter": "a07_bahn_aufschlag",
+    "kennung": "A07",
+    "name": "Bahn-Kostenaufschlag auf die Frachtkosten im Einzelversand",
+    "min": 0.0,
+    "max": 0.2,
+    "mu_star": 0.24396513680494264,
+    "sigma": 0.3679296271812899,
+    "mu_star_conf": 0.1435056436059845
    },
    {
     "parameter": "i01_strassenfaktor",
@@ -270,9 +250,9 @@
     "name": "Straßenfaktor (Straßenentfernung / Luftlinie)",
     "min": 1.1,
     "max": 1.4,
-    "mu_star": 0.058351721094439556,
-    "sigma": 0.0752921176002358,
-    "mu_star_conf": 0.02576875421576652
+    "mu_star": 0.0640114739629303,
+    "sigma": 0.07390924490476122,
+    "mu_star_conf": 0.03248794100197227
    },
    {
     "parameter": "a02_vnl_km",
@@ -290,16 +270,6 @@
     "name": "Schwelle für schlecht ausgelastete Touren",
     "min": 0.4,
     "max": 0.6,
-    "mu_star": 0.0,
-    "sigma": 0.0,
-    "mu_star_conf": 0.0
-   },
-   {
-    "parameter": "a10_umweg",
-    "kennung": "A10",
-    "name": "Umweg-Zuschlag je zusätzlichem Stopp (Bündelung)",
-    "min": 0.1,
-    "max": 0.3,
     "mu_star": 0.0,
     "sigma": 0.0,
     "mu_star_conf": 0.0

@@ -58,7 +58,7 @@ class Model:
 
 
 def calculate(shipments: Sequence[Shipment], model: Model) -> Result:
-    """Rechnet alle Sendungen wie die Excel v11 (Blätter Input, Touren, Routen, Overview)."""
+    """Rechnet alle Sendungen wie die Excel-Mappe (Blätter Input, Touren, Routen, Overview)."""
     params = model.params
     inside = list(shipments[: model.capacity])
     overflow = sum(1 for s in shipments[model.capacity :] for c in s.cells() if not (c is None or c == ""))
@@ -75,7 +75,7 @@ def calculate(shipments: Sequence[Shipment], model: Model) -> Result:
         if row.ok:
             _cost_and_rail(row, params, c04)
     assign_groups(rows)
-    lines, tours = build_tours(rows, params, c04)
+    lines, tours = build_tours(rows, params, c04, model.db)
     for row in rows:
         if row.ok:
             _plan(row, lines, params)
@@ -92,6 +92,7 @@ def calculate(shipments: Sequence[Shipment], model: Model) -> Result:
         c04=c04,
         n_valid=n_valid,
         status="",
+        db=model.db,
         overflow_cells=overflow,
     )
     result.status = cockpit_status(result, params)
@@ -375,7 +376,7 @@ def workbook_shipments(data: WorkbookData) -> list[Shipment]:
 
 
 def param_field(params: Assumptions, param_id: str) -> str:
-    """Feldname zu einer Parameterkennung (z. B. "A10") laut Blatt Assumptions."""
+    """Feldname zu einer Parameterkennung (z. B. "A01") laut Blatt Assumptions."""
     for field, meta in params.meta.items():
         if meta.id == param_id and "[" not in field:
             return field
@@ -393,7 +394,7 @@ def with_changes(model: Model, changes: dict[str, object]) -> Model:
 
 
 def parse_change(text: str) -> dict[str, object]:
-    """Parameteränderung aus der Sensitivitätstabelle, z. B. "A10 = 0,10" oder "A04 = Diesel"."""
+    """Parameteränderung aus der Sensitivitätstabelle, z. B. "A08 = 0,10" oder "A04 = Diesel"."""
     if "=" not in text:
         return {}
     pid, raw = (part.strip() for part in text.split("=", 1))

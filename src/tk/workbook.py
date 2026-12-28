@@ -1,4 +1,4 @@
-"""Read-only access to the Excel model v11 (stored values, never saved).
+"""Read-only access to the Excel model (stored values, never saved).
 
 The workbook is read once with openpyxl (``read_only=True``, ``data_only=True``) and the
 needed sheets are cached as a pickle next to the project data (``data/cache``), keyed by
@@ -7,6 +7,7 @@ file name, size and modification time.
 
 from __future__ import annotations
 
+import logging
 import pickle
 import re
 from dataclasses import dataclass
@@ -16,9 +17,16 @@ from typing import Any
 import openpyxl
 from openpyxl.utils import column_index_from_string, range_boundaries
 
+from tk.files import write_atomic
+
+log = logging.getLogger(__name__)
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
-DEFAULT_WORKBOOK = DATA / "excel" / "Thema1_Transportkonzept_v11_Beispieldaten.xlsx"
+MODEL_VERSION = "v13"
+"""Version of the authoritative Excel model; the only place that names it."""
+TEMPLATE_WORKBOOK = DATA / "excel" / f"Thema1_Transportkonzept_{MODEL_VERSION}.xlsx"
+DEFAULT_WORKBOOK = DATA / "excel" / f"Thema1_Transportkonzept_{MODEL_VERSION}_Beispieldaten.xlsx"
 CACHE_DIR = DATA / "cache"
 CACHE_VERSION = 1
 
@@ -107,12 +115,25 @@ def load_workbook_data(path: Path | None = None, use_cache: bool = True) -> Work
     # The cache is written only by this function from the local workbook (trusted, never
     # downloaded). It is ignored by git and rebuilt when the workbook changes.
     if use_cache and cache.exists():
-        with cache.open("rb") as fh:
-            data: WorkbookData = pickle.load(fh)
-            return data
+        try:
+            with cache.open("rb") as fh:
+                cached = pickle.load(fh)
+            if isinstance(cached, WorkbookData):
+                return cached
+        except (
+            OSError,
+            EOFError,
+            pickle.UnpicklingError,
+            AttributeError,
+            ImportError,
+            IndexError,
+            TypeError,
+        ):
+            log.warning("Cache der Excel-Mappe nicht lesbar, wird neu erzeugt: %s", cache.name)
     data = _read(path)
     if use_cache:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        with cache.open("wb") as fh:
-            pickle.dump(data, fh)
+        try:
+            write_atomic(cache, pickle.dumps(data))
+        except OSError:
+            log.warning("Cache der Excel-Mappe nicht schreibbar: %s", cache)
     return data

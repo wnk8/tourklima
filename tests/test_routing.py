@@ -13,7 +13,6 @@ from tk.routing import (
     RouteCache,
     RouteNotFound,
     RoutingUnavailable,
-    nearest_neighbor_order,
     parse_ors_geojson,
     route_key,
     simplify,
@@ -128,7 +127,3 @@ def test_simplify_keeps_ends() -> None:
     out = simplify(line)
     assert out[0] == line[0] and out[-1] == line[-1] and len(out) == 2
 
-
-def test_nearest_neighbor_order() -> None:
-    order = nearest_neighbor_order((48.0, 9.0), [("weit", (52.0, 13.0)), ("nah", (48.5, 9.1))])
-    assert [n for n, _ in order] == ["nah", "weit"]

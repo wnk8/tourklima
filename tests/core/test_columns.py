@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.conftest import needs_excel, needs_reference_csv
-from tests.refdata import compare_rows, model_and_result
+from tests.refdata import compare_rows, model_and_result, read_block
 
 pytestmark = [needs_excel, needs_reference_csv]
 
@@ -28,6 +28,22 @@ def test_columns_match_excel(group: str) -> None:
     _, result = model_and_result()
     diffs = list(compare_rows(result, GROUPS[group]))
     assert not diffs, "\n".join(diffs[:20])
+
+
+def test_sort_key_follows_the_excel_formula() -> None:
+    """Input AS = AP x 10.000 + AR, exact, from the stored cells AP and AR."""
+    _, result = model_and_result()
+    by_row = {r.excel_row: r for r in result.rows}
+    for want in read_block("sendungen_ref.csv"):
+        key = int(want["AP"]) * 10_000 + int(want["AR"]) if want["AR"] else None
+        assert by_row[int(want["excel_row"])].sortkey == key, want["excel_row"]
+
+
+def test_stored_sort_key_is_current() -> None:
+    """The stored values of Input AS must follow their own formula; they do after a recalculation in Excel."""
+    stored = [w for w in read_block("sendungen_ref.csv") if w["AS"]]
+    stale = [w["excel_row"] for w in stored if int(w["AS"]) != int(w["AP"]) * 10_000 + int(w["AR"])]
+    assert not stale, f"Input!AS: {len(stale)} von {len(stored)} Werten veraltet, Mappe neu berechnen"
 
 
 def test_row_count() -> None:

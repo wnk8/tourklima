@@ -72,7 +72,7 @@ def kpi_cards(box: ui.element, session: Session, r: Result) -> None:
             with ui.element("div").classes("tk-empty").style("grid-column:1 / -1"):
                 ui.label("Noch keine gültigen Sendungen.").classes("tk-section")
                 ui.button("Sendungen erfassen", on_click=lambda: ui.navigate.to("/rechnen?schritt=1")).props(
-                    "unelevated no-caps color=primary"
+                    "unelevated no-caps color=primary text-color=ink"
                 ).classes("tk-cta")
             return
         tiles = [

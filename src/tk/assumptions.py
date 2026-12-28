@@ -1,4 +1,4 @@
-"""Lädt alle Parameter aus dem Blatt Assumptions der Excel v11.
+"""Lädt alle Parameter aus dem Blatt Assumptions der Excel-Mappe.
 
 Die Zellen werden über die benannten Bereiche der Mappe gefunden (``p_*``, ``v_*``), nicht
 über feste Zeilennummern. Einheit, Typ und Quelle stehen in derselben Zeile (Spalten E, F
@@ -24,7 +24,6 @@ SCALARS: dict[str, str] = {
     "a07_bahn_aufschlag": "p_BahnAufschlag",
     "a08_kosten_tol": "p_KostenTol",
     "a09_schwelle": "p_Schwelle",
-    "a10_umweg": "p_Umweg",
     "a11_alpha": "p_Alpha",
     "a12_diesel_kg_co2_je_kg": "p_Diesel",
     "a13_dichte_kg_l": "p_Dichte",

@@ -1,45 +1,19 @@
-"""Begleitweg des Planers: nummerierte Abschnitte untereinander, links eine Linie, die sich beim Scrollen zeichnet.
+"""Ablauf des Planers: oben der Weg (Sendungen, Regeln, Ergebnis), darunter genau ein Schritt.
 
-Zustände je Abschnitt: ``locked`` (nur Nummer und Titel, Inhalt zugeklappt), ``active`` (der nächste offene Schritt) und
-``done`` (Haken, bleibt bearbeitbar). Die Linie wächst mit der Scrollposition bis zur Bildschirmmitte, höchstens
-bis zum Knoten des erreichten Schritts (``data-reached``). ``prefers-reduced-motion`` schaltet Übergang und
-Puls ab, die Linie bleibt dann statisch.
+Zustände je Schritt: ``done`` (Haken, anklickbar), ``active`` (gerade offen) und ``locked`` (kommt noch). Ein Schritt
+hat Titel, Inhalt und eine Aktionszeile, die am unteren Rand stehen bleibt. Beim Wechsel wandert der Fokus auf den
+Titel. ``prefers-reduced-motion`` schaltet die Einblendung ab.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable, Sequence
 
 from nicegui import ui
 
 from tk.ui.icons import icon
 
 LOCKED, ACTIVE, DONE = "locked", "active", "done"
-
-SCRIPT = """<script>
-(() => {
-  const update = () => document.querySelectorAll('.tk-journey').forEach((j) => {
-    const rail = j.querySelector('.tk-rail'), fill = j.querySelector('.tk-rail-fill');
-    const nodes = [...j.querySelectorAll('.tk-node')];
-    if (!rail || !fill || nodes.length < 2) return;
-    const box = j.getBoundingClientRect();
-    const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 - box.top; };
-    const top = mid(nodes[0]), bottom = mid(nodes[nodes.length - 1]);
-    rail.style.top = top + 'px';
-    rail.style.height = Math.max(0, bottom - top) + 'px';
-    const reached = Math.min(Math.max(+(rail.dataset.reached || 1), 1), nodes.length);
-    const limit = mid(nodes[reached - 1]) - top;
-    const target = window.innerHeight * 0.55 - (box.top + top);
-    fill.style.height = Math.max(0, Math.min(limit, target)) + 'px';
-  });
-  let queued = false;
-  const tick = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
-  window.addEventListener('scroll', tick, {passive: true});
-  window.addEventListener('resize', tick);
-  new MutationObserver(tick).observe(document.documentElement,
-    {subtree: true, childList: true, attributes: true, attributeFilter: ['data-reached', 'class', 'style']});
-  tick();
-})();
-</script>"""
-"""Scroll, Größe und Zustandswechsel setzen Lage der Linie und Höhe der Füllung (je Frame höchstens einmal)."""
 
 
 def stage_states(n_valid: int, done: set[int], steps: int = 4) -> dict[int, str]:
@@ -60,56 +34,71 @@ def stage_states(n_valid: int, done: set[int], steps: int = 4) -> dict[int, str]
 
 
 def reached(states: dict[int, str]) -> int:
-    """Höchster erreichbarer Schritt (bis dorthin zeichnet sich die Linie)."""
+    """Höchster offener Schritt: der, der gerade auf dem Bildschirm steht."""
     return max(n for n, state in states.items() if state != LOCKED)
 
 
 class Journey:
-    """Abschnitte mit Knoten und Linie. ``stage`` legt einen Abschnitt an, ``apply`` setzt die Zustände."""
+    """Weg und Schritte. ``stage`` legt einen Schritt an, ``apply`` setzt Zustände und zeigt den aktiven."""
 
-    def __init__(self) -> None:
-        ui.add_head_html(SCRIPT)
-        self.root = ui.element("div").classes("tk-journey")
-        with self.root:
-            self.rail = ui.element("div").classes("tk-rail").props('aria-hidden="true" data-reached="1"')
-            with self.rail:
-                ui.element("div").classes("tk-rail-fill")
-            self.list = ui.element("ol").classes("tk-stages")
+    def __init__(
+        self, labels: Sequence[tuple[int, str]], on_pick: Callable[[int], object], level: int = 1
+    ) -> None:
+        self.level = level
+        self.items: dict[int, ui.element] = {}
+        self.numbers: dict[int, ui.html] = {}
+        self.meta: dict[int, ui.label] = {}
         self.stages: dict[int, ui.element] = {}
-        self.nodes: dict[int, ui.html] = {}
-        self.status: dict[int, ui.label] = {}
+        self.root = ui.element("div").classes("tk-journey")
+        with self.root, ui.element("ol").classes("tk-way").props('aria-label="Ablauf"'):
+            for n, label in labels:
+                with ui.element("li"):
+                    item = ui.element("button").props('type="button"')
+                    item.on("click", lambda _, n=n: on_pick(n))
+                    self.items[n] = item
+                    with item:
+                        self.numbers[n] = ui.html(str(n)).classes("tk-way-no")
+                        ui.label(label)
+                        self.meta[n] = ui.label("").classes("tk-way-meta")
 
     def stage(self, n: int, title: str) -> tuple[ui.element, ui.element]:
-        """Abschnitt n mit Knoten, Titel und Statuszeile. Gibt Inhalt und Aktionszeile zurück."""
-        with self.list:
-            item = ui.element("li").classes("tk-stage").props(f'id="schritt-{n}" data-step="{n}"')
-            with item:
-                with ui.element("span").classes("tk-node").props('aria-hidden="true"'):
-                    self.nodes[n] = ui.html(str(n))
-                with ui.element("div").classes("tk-stage-head"):
-                    with ui.element("h2").classes("tk-stage-title"):
-                        ui.label(title)
-                    self.status[n] = ui.label("").classes("tk-stage-status")
+        """Schritt n mit Titel. Gibt Inhalt und Aktionszeile zurück."""
+        with self.root:
+            stage = ui.element("section").classes("tk-stage").props(f'aria-labelledby="schritt-{n}"')
+            with stage:
+                with (
+                    ui.element("div").classes("tk-stage-head"),
+                    ui.element(f"h{self.level}")
+                    .classes("tk-stage-title")
+                    .props(f'id="schritt-{n}" tabindex="-1"'),
+                ):
+                    ui.label(title)
                 body = ui.element("div").classes("tk-stage-body")
                 actions = ui.element("div").classes("tk-stage-actions")
-        self.stages[n] = item
+        self.stages[n] = stage
         return body, actions
 
-    def apply(self, states: dict[int, str]) -> None:
-        for n, item in self.stages.items():
+    def apply(self, states: dict[int, str], open_all: bool) -> None:
+        """Zustände setzen; ``open_all`` macht auch kommende Schritte anklickbar (gültige Sendungen liegen vor)."""
+        current = reached(states)
+        for n, item in self.items.items():
             state = states.get(n, LOCKED)
             item.classes(remove="is-locked is-active is-done", add=f"is-{state}")
-            # Locked steps collapse to number and title (CSS); they open once the previous step is done.
-            if state == LOCKED:
-                item.props('inert aria-disabled="true"')
-            else:
-                item.props(remove="inert aria-disabled")
-            self.nodes[n].set_content(icon("check", "md", "erledigt") if state == DONE else str(n))
-        self.rail.props(f'data-reached="{reached(states)}"')
+            item.props(
+                'aria-current="step"' if n == current else "", remove="" if n == current else "aria-current"
+            )
+            item.props(
+                "disabled" if n > current and not open_all else "",
+                remove="disabled" if n <= current or open_all else "",
+            )
+            self.numbers[n].set_content(icon("check", "sm", "erledigt") if state == DONE else str(n))
+        for n, stage in self.stages.items():
+            stage.set_visibility(n == current)
 
     @staticmethod
-    def scroll_to(n: int) -> None:
+    def focus(n: int) -> None:
+        """Nach dem Wechsel: Seite nach oben, Fokus auf den Titel (Tastatur und Vorleseprogramme)."""
         ui.run_javascript(
-            f"document.getElementById('schritt-{n}')?.scrollIntoView({{block: 'start', behavior: "
-            "matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})"
+            f"requestAnimationFrame(() => {{ window.scrollTo(0, 0); "
+            f"document.getElementById('schritt-{n}')?.focus({{preventScroll: true}}); }})"
         )

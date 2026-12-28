@@ -151,7 +151,7 @@ def test_t05_several_vehicles_per_shipment() -> None:
         ("T06a", {"A04": "Diesel", "A11": 0.7}),
         ("T06b", {"A05": 0}),
         ("T06c", {"A05": 3}),
-        ("T06d", {"A01": 300, "A10": 0.35, "A09": 0.9, "A08": 0.3}),
+        ("T06d", {"A01": 300, "A09": 0.9, "A08": 0.3}),
         ("T06e", {"I01": 1.10, "A07": 0.2}),
         ("T06f", {"A03": "Sattelzug 40t", "A14": 150}),
     ],
@@ -231,5 +231,5 @@ def test_t10_next_fit_many_small_same_day() -> None:
     groups = {line.gruppe for line in result.tour_lines}
     assert len(groups) == 1
     distances = [line.distanz_km for line in result.tour_lines]
-    assert distances == sorted(distances, reverse=True)  # Rang: Entfernung absteigend
+    assert distances == sorted(distances)  # Rang: Entfernung aufsteigend
     assert_passed(result)

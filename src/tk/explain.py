@@ -1,7 +1,7 @@
 """Erklärung je Kennzahl: Formel, Parameter, Quelle, Systemgrenze, Verifikationsstatus.
 
 Grundlage ist das Formelregister K2 im Blatt Assumptions. Der Verifikationsstatus nennt,
-ob der Wert gegen die gespeicherten Werte der Excel v11 geprüft ist (``expected.json``)
+ob der Wert gegen die gespeicherten Werte der Excel-Mappe geprüft ist (``expected.json``)
 und wie belegt die verwendeten Faktoren sind (Spalte Typ in Assumptions).
 """
 
@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from tk.models import Assumptions, Result
+from tk.workbook import MODEL_VERSION
 
 KpiKey = Literal["co2_fzgkm", "co2_tkm", "kosten", "lkw_km", "servicegrad", "bahn"]
 
@@ -48,7 +49,13 @@ SPEC: dict[str, dict[str, Any]] = {
         "text": "Fahrzeug-km je Sendung oder Tour mal Emissionsfaktor je km der Fahrzeugklasse. "
         "Bahn-Sendungen: Vor-/Nachlauf mit C02, Hauptlauf mit C01.",
         "register": "K2.8, K2.12, K2.14, K2.16",
-        "params": ["a11_alpha", "a12_diesel_kg_co2_je_kg", "a13_dichte_kg_l", "a02_vnl_km", "a10_umweg"],
+        "params": [
+            "a11_alpha",
+            "a12_diesel_kg_co2_je_kg",
+            "a13_dichte_kg_l",
+            "a02_vnl_km",
+            "i01_strassenfaktor",
+        ],
         "vectors": ["verbrauch_l_km"],
         "grenze": "Well-to-Wheel, Hauptlauf; Vor-/Nachlauf der Bahn pauschal A02.",
     },
@@ -79,10 +86,10 @@ SPEC: dict[str, dict[str, Any]] = {
         "titel": "Lkw-Kilometer",
         "einheit": "km",
         "attr": "lkw_km",
-        "formel": r"km = d \cdot n;\quad km_T = d_{\max}\,(1 + A_{10}\,(\mathrm{Stopps}-1))",
-        "text": "Einzelfahrt: Distanz mal Fahrzeuganzahl. Tour: längste Distanz mit Umwegzuschlag je Stopp.",
+        "formel": r"km = d \cdot n;\quad km_T = d(\mathrm{Start}, Z_1) + \sum_{k=2}^{n} d(Z_{k-1}, Z_k)",
+        "text": "Einzelfahrt: Distanz mal Fahrzeuganzahl. Tour: Summe der Teilstrecken von Stopp zu Stopp, nächstes Ziel zuerst.",
         "register": "K2.2, K2.7, K2.14",
-        "params": ["i01_strassenfaktor", "a10_umweg"],
+        "params": ["i01_strassenfaktor"],
         "vectors": [],
         "grenze": "Luftlinie mal Straßenfaktor I01, keine Routenoptimierung.",
     },
@@ -118,7 +125,7 @@ SPEC: dict[str, dict[str, Any]] = {
 
 DATA_SOURCE = (
     "Sendungen: Eingabe im Schema Input!A:H. Orte: PLZ_Orte (GeoNames, CC BY 4.0). "
-    "Parameter: Blatt Assumptions der Excel v11."
+    f"Parameter: Blatt Assumptions der Excel {MODEL_VERSION}."
 )
 
 
@@ -201,9 +208,11 @@ def verification(key: KpiKey, result: Result, reference: dict[str, Any] | None, 
             got = getattr(kpi, attr)
             if want:
                 worst = max(worst, abs(got / want - 1))
-        parts.append(f"Gegen Excel v11 geprüft, größte relative Abweichung {worst:.1e}.")
+        parts.append(f"Gegen Excel {MODEL_VERSION} geprüft, größte relative Abweichung {worst:.1e}.")
     else:
-        parts.append("Kein Excel-Referenzwert für diese Eingabe; Rechenweg identisch zur Excel v11.")
+        parts.append(
+            f"Kein Excel-Referenzwert für diese Eingabe; Rechenweg identisch zur Excel {MODEL_VERSION}."
+        )
     open_items = sorted({u.id for u in uses if "Annahme" in u.typ or "fehlt" in u.quelle})
     if open_items:
         parts.append("Annahmen ohne Primärbeleg: " + ", ".join(open_items) + ".")

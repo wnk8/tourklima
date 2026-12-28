@@ -11,7 +11,7 @@ from tests.conftest import REFERENCE, needs_excel
 from tests.refdata import model_and_result
 from tk.explain import SPEC, explain
 from tk.scenarios import calculate, parse_change, sensitivity_row, with_changes, workbook_shipments
-from tk.workbook import load_workbook_data
+from tk.workbook import MODEL_VERSION, load_workbook_data
 
 pytestmark = needs_excel
 
@@ -44,8 +44,9 @@ def test_cockpit_counts(expected: dict[str, Any]) -> None:
 
 def test_checks_match_excel(expected: dict[str, Any]) -> None:
     _, result = model_and_result()
-    assert len(result.checks) == 20
+    assert len(result.checks) == 21
     for got, want in zip(result.checks, expected["pruefungen"], strict=True):
+        assert f"{got.nr} {got.name}" == want["name"]
         assert got.status == want["status"], got.nr
         assert got.soll == pytest.approx(want["soll"], rel=1e-9, abs=1e-6), got.nr
         assert got.ist == pytest.approx(want["ist"], rel=1e-9, abs=1e-6), got.nr
@@ -67,5 +68,5 @@ def test_explanations_complete(key: str, expected: dict[str, Any]) -> None:
     model, result = model_and_result()
     e = explain(key, model.params, result, expected)  # type: ignore[arg-type]
     assert e.formel and e.parameter is not None and e.datenquelle and e.systemgrenze
-    assert "Gegen Excel v11 geprüft" in e.verifikation
+    assert f"Gegen Excel {MODEL_VERSION} geprüft" in e.verifikation
     assert set(e.werte) == {"Ist", "M2", "M3"}

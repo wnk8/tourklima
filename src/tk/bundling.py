@@ -1,6 +1,6 @@
 """Tourbildung M2: Next-Fit je Tag und Startort, Tourentscheidung, Rückführung.
 
-Entspricht Input AP bis AW, dem Blatt Touren (Spalten A bis AT) und den Schnittstellen
+Entspricht Input AP bis AW, dem Blatt Touren (Spalten A bis BB) und den Schnittstellen
 J2.5 ``group_and_tour``, J2.6 ``bundle_decision`` und J2.7 ``allocate``.
 """
 
@@ -10,13 +10,18 @@ import math
 from collections import defaultdict
 
 from tk.costs import tour_cost
+from tk.distance import leg_check_km, leg_km
 from tk.emissions import co2_tkm, co2_tour_fzgkm
 from tk.excelfn import criterion_number, first_positions, fold, round_half_away, roundup0, to_number
+from tk.geo import PlaceDB
 from tk.models import Assumptions, ShipmentRow, Tour, TourLine
 from tk.vehicle import rank_for_load
 
 GROUP_FACTOR = 10_000
 """Gruppe = Datum x 10.000 + Startort-Nr. (Definition, Assumptions K3.7)."""
+
+LEG_TOLERANCE_KM = 0.005
+"""Toleranz der Streckenprüfung (Touren BB)."""
 
 
 def assign_groups(rows: list[ShipmentRow], window_days: int = 0) -> None:
@@ -24,7 +29,7 @@ def assign_groups(rows: list[ShipmentRow], window_days: int = 0) -> None:
 
     .. math:: \text{Gruppe} = \text{Datum}\cdot 10\,000 + \text{Position der Start-Zuordnung}
 
-    Rang in der Gruppe: Entfernung absteigend, bei Gleichstand Eingabereihenfolge.
+    Rang in der Gruppe: Entfernung aufsteigend (nächstes Ziel zuerst), bei Gleichstand Eingabereihenfolge.
 
     ``window_days`` > 0 ist eine Vergleichsrechnung (nicht Excel): Das Datum wird auf Blöcke von
     ``window_days + 1`` Tagen gerastert, :math:`\lfloor \text{Datum}/(w+1)\rfloor (w+1)`, sodass
@@ -49,21 +54,24 @@ def assign_groups(rows: list[ShipmentRow], window_days: int = 0) -> None:
             assert row.distanz_km is not None
             z = row.distanz_km
             crit = criterion_number(z)
-            longer = sum(1 for m in members if m.distanz_km is not None and m.distanz_km > crit)
+            shorter = sum(1 for m in members if m.distanz_km is not None and m.distanz_km < crit)
             seen[z] += 1
-            row.rang_gruppe = longer + seen[z]
+            row.rang_gruppe = shorter + seen[z]
             assert row.gruppe is not None
             row.sortkey = row.gruppe * GROUP_FACTOR + row.rang_gruppe
 
 
 def build_tours(
-    rows: list[ShipmentRow], params: Assumptions, c04: float
+    rows: list[ShipmentRow], params: Assumptions, c04: float, db: PlaceDB
 ) -> tuple[list[TourLine], list[Tour]]:
-    """J2.5 ``group_and_tour`` und J2.6 ``bundle_decision`` (Blatt Touren).
+    r"""J2.5 ``group_and_tour`` und J2.6 ``bundle_decision`` (Blatt Touren).
 
     Next-Fit: Die Sendungen einer Gruppe kommen der Reihe nach in ein Fahrzeug der größten
-    Klasse, bis Gewicht oder Paletten die Kapazität überschreiten; dann beginnt eine neue
-    Tour. Sendungen werden nicht geteilt. Tourladungen werden auf 6 Stellen gerundet.
+    Klasse. Eine neue Tour beginnt, wenn Gewicht oder Paletten die Kapazität überschreiten oder
+    der Weg vom letzten Stopp nicht kürzer ist als die Direktfahrt:
+    :math:`d(Z_{k-1}, Z_k) \ge d(\text{Start}, Z_k)` (Touren P). Ist der Weg mangels Koordinaten
+    nicht berechenbar, beginnt ebenfalls eine neue Tour. Sendungen werden nicht geteilt.
+    Tourladungen werden auf 6 Stellen gerundet.
     """
     eligible = sorted((r for r in rows if r.ok and r.buendelbar == 1), key=lambda r: r.sortkey or 0)
     input_pos = {id(r): i + 1 for i, r in enumerate(rows)}
@@ -78,11 +86,14 @@ def build_tours(
         prev = lines[-1] if lines else None
         if prev is None:
             neue_gruppe, neue_tour, q, r, s = 1, 1, kg, row.paletten, 1
+            relation, weg = None, None
         else:
             neue_gruppe = 0 if row.gruppe == prev.gruppe else 1
             q_sum = round_half_away(prev.ladung_kg + kg, 6)
             r_sum = round_half_away(prev.ladung_pal + row.paletten, 6)
-            fits = q_sum <= max_kg and r_sum <= max_pal
+            relation, weg = (None, None) if neue_gruppe else leg_km(eligible[nr - 2], row, db, params)
+            shorter = weg is not None and weg < row.distanz_km
+            fits = q_sum <= max_kg and r_sum <= max_pal and shorter
             neue_tour = 1 if neue_gruppe == 1 or not fits else 0
             q = kg if neue_tour else q_sum
             r = row.paletten if neue_tour else r_sum
@@ -117,6 +128,15 @@ def build_tours(
                 ladung_pal=r,
                 tour_nr=s,
                 neuer_stopp=stopp,
+                ziel_key=row.ziel_key,
+                ziel_lat=row.ziel_lat,
+                ziel_lon=row.ziel_lon,
+                weg_relation_km=relation,
+                weg_km=weg,
+                teilstrecke_km=row.distanz_km if neue_tour or weg is None else weg,
+                teilstrecke_pruef_km=(
+                    row.distanz_km if neue_tour else leg_check_km(eligible[nr - 2], row, relation, params)
+                ),
             )
         )
     tours = _tour_heads(lines, params, c04)
@@ -125,7 +145,19 @@ def build_tours(
     return lines, tours
 
 
+def leg_deviation(tour_km: float, members: list[TourLine]) -> int:
+    """Touren BB für Prüfung 21: 1, wenn die Tourstrecke nicht zur zweiten Rechnung passt oder länger
+    ist als alle Direktfahrten ihrer Sendungen zusammen (Toleranz 0,005 km)."""
+    second = math.fsum(m.teilstrecke_pruef_km for m in members)
+    direct = math.fsum(m.distanz_km for m in members)
+    return int(abs(tour_km - second) > LEG_TOLERANCE_KM or tour_km > direct + LEG_TOLERANCE_KM)
+
+
 def _tour_heads(lines: list[TourLine], params: Assumptions, c04: float) -> list[Tour]:
+    r"""Tourdaten (Touren U bis AI, BB). Tourstrecke nach K2.14:
+
+    .. math:: km_T = d(\text{Start}, Z_1) + \sum_{k=2}^{n} d(Z_{k-1}, Z_k)
+    """
     members: dict[int, list[TourLine]] = defaultdict(list)
     for line in lines:
         members[line.tour_nr].append(line)
@@ -138,7 +170,7 @@ def _tour_heads(lines: list[TourLine], params: Assumptions, c04: float) -> list[
         dmax = max(m.distanz_km for m in ms)
         rank = rank_for_load(pallets, weight, params.vehicles)
         vehicle = params.vehicles[rank - 1]
-        km = dmax * (1 + params.a10_umweg * max(0, stops - 1))
+        km = math.fsum(m.teilstrecke_km for m in ms)
         co2 = co2_tour_fzgkm(km, weight, vehicle, params)
         tkm = math.fsum(m.tkm for m in ms)
         cost = tour_cost(km, vehicle, c04)
@@ -167,6 +199,7 @@ def _tour_heads(lines: list[TourLine], params: Assumptions, c04: float) -> list[
                 co2_tkm=co2_tkm(tkm, vehicle),
                 kosten=cost,
                 gebuendelt=bundle_decision(len(ms), u_min, co2, co2_single, cost, cost_single, params),
+                strecke_abweichung=leg_deviation(km, ms),
                 sendungen_ids=tuple(m.sendung for m in ms),
             )
         )

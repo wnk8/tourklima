@@ -8,8 +8,10 @@ from typing import Any
 
 import pytest
 
+from tk.workbook import DEFAULT_WORKBOOK
+
 ROOT = Path(__file__).resolve().parents[1]
-EXCEL = ROOT / "data" / "excel" / "Thema1_Transportkonzept_v11_Beispieldaten.xlsx"
+EXCEL = DEFAULT_WORKBOOK
 REFERENCE = ROOT / "data" / "reference"
 
 needs_excel = pytest.mark.skipif(not EXCEL.exists(), reason="Excel-Referenz nur lokal vorhanden")

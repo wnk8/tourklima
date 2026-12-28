@@ -2,7 +2,7 @@
 
 Getestet wird der Orchestrator mit einem Ersatzanbieter (ScriptedProvider), der das
 Verhalten eines Modells nachspielt, auch ein Fehlverhalten (erfundene Zahlen). Ein
-echter Gemini-Lauf ist ein manueller Schritt mit eigenem Schlüssel.
+Anbieter mit Netzzugriff ist nicht eingebaut.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from tests.conftest import needs_excel
 from tests.refdata import model_and_result
 from tk.agent.demo import CASES, demo_provider
 from tk.agent.orchestrator import Orchestrator, numbers_in, unsupported_numbers
-from tk.agent.provider import RateLimitError, Reply, ScriptedProvider, ToolCall
+from tk.agent.provider import ProviderUnavailable, RateLimitError, Reply, ScriptedProvider, ToolCall
 from tk.agent.tools import AgentContext, call_tool
 
 pytestmark = needs_excel
@@ -116,7 +116,7 @@ def test_negative_bypass_core_is_rejected() -> None:
 
 def test_rate_limit_retries_then_demo() -> None:
     class Limited:
-        name = "gemini"
+        name = "live"
         calls = 0
 
         def generate(self, *_: object) -> Reply:
@@ -138,3 +138,21 @@ def test_every_tool_call_is_traced() -> None:
     answer = Orchestrator(demo_provider(request), ctx()).run(request)
     tools = [e for e in answer.trace.entries if e.art == "Werkzeug"]
     assert len(tools) == 3 and all(e.ausgabe for e in tools)
+
+
+@needs_excel
+def test_rejected_key_switches_to_demo_at_once_and_names_the_cause() -> None:
+    class Rejected:
+        name = "live"
+        calls = 0
+
+        def generate(self, *_: object) -> Reply:
+            self.calls += 1
+            raise ProviderUnavailable("Schlüssel abgelehnt")
+
+    provider = Rejected()
+    orch = Orchestrator(provider, ctx(), fallback=demo_provider)
+    answer = orch.run(str(CASES["einzel"]["anfrage"]))
+    assert provider.calls == 1
+    assert answer.accepted and answer.provider == "aufgezeichnet"
+    assert orch.notice == "Schlüssel abgelehnt"

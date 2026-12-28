@@ -1,39 +1,33 @@
-"""Karte mit Luftlinien aus Routen (Gesamtpaket Abschnitt 9).
+"""Kartenlinien und Szenen aus dem Ergebnis (Gesamtpaket Abschnitt 9), ohne Browser testbar.
 
-Zwei Karten nebeneinander (Vorher: Ist, Nachher: gewähltes Szenario) mit synchronem Zoom.
-Jede Relation ist eine gerade Linie zwischen Ortsschwerpunkten (Luftlinie, schematisch).
-Kodierung: Farbe plus Linienstärke plus Muster. Ohne Kachelserver zeigt die Ansicht
-automatisch eine Knoten-Kanten-Darstellung (SVG) aus denselben Koordinaten.
+Jede Relation ist eine Linie zwischen Ortsschwerpunkten. Lkw-Linien folgen der Straße, wenn eine Route von
+OpenRouteService im Cache liegt, Bahnlinien einem möglichen Weg im Schienennetz (``tk.rail_network``). Fehlt der
+Verlauf, bleibt ein schematischer Bogen. Kodierung: Farbe plus Linienstärke plus Muster. ``svg_network`` zeichnet dieselben Linien als
+Knoten-Kanten-Ansicht für Browser ohne WebGL.
 """
 
 from __future__ import annotations
 
-import functools
 import html
-import json
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
-from nicegui import ui
-
-from tk.compare import relation_detail
+from tk.compare import relation_detail, relation_rows, shipment_values
 from tk.excelfn import fold
 from tk.models import Result
+from tk.stops import StopLoad
 from tk.ui import format as fmt
-from tk.ui.layout import SCENARIO_LABEL
-from tk.ui.theme import MAP_LINES, START_COLORS, TOKENS
+from tk.ui.map_canvas import DASHED, DOTTED, SOLID, Line, Point, Scene
+from tk.ui.theme import MAP_DIM, MAP_LINES, MAP_PAPER, START_COLORS, TOKENS
 
-GERMANY_CENTER = (51.1, 10.2)
-TILE_PROBE = "https://a.tile.osm.org/6/33/21.png"
-"""Eine Kachel desselben Servers wie die Karte (NiceGUI-Standard: tile.osm.org, OpenStreetMap)."""
 ROAD_BULGE = 0.12
 """Bogenhöhe der Lkw-Linie (Anteil der Linienlänge); Bögen trennen Linien aus demselben Startort."""
 RAIL_BULGE = 0.24
 """Bogenhöhe der Bahnlinie: weiter außen als Lkw, damit beide Linien einer Relation sichtbar bleiben."""
 ARC_POINTS = 16
-DIMMED_OPACITY = 0.15
+DIMMED_OPACITY = 0.4
+DIMMED_COLOR = MAP_DIM
 """Deckkraft nicht ausgewählter Linien, solange Routen ausgewählt sind."""
 
 
@@ -66,21 +60,18 @@ class RelationView:
 
 
 def relations(result: Result, scenario: str) -> list[RelationView]:
-    """Kennzahlen je Relation (Blatt Routen) für das gewählte Szenario."""
+    """Kennzahlen je Relation (Blatt Routen) für das gewählte Szenario; einmal je Ergebnis gerechnet."""
+    known: list[RelationView] | None = result.memo.get(("relations", scenario))
+    if known is not None:
+        return known
     out = []
     for route in result.routes:
         if None in (route.start_lat, route.start_lon, route.ziel_lat, route.ziel_lon):
             continue
-        members = [r for r in result.valid_rows if fold(r.relation or "") == fold(route.key)]
+        members = relation_rows(result, route.key)
         rail = [r for r in members if r.bahn == "Ja"] if scenario == "M3" else []
-        road = [r for r in members if r not in rail]
-
-        def plan(r: object) -> tuple[float, float]:
-            if scenario == "Ist" or (scenario == "M2" and getattr(r, "bahn", "") == "Ja"):
-                return getattr(r, "co2_ist_fzgkm", 0.0) or 0.0, getattr(r, "kosten_ist", 0.0) or 0.0
-            return getattr(r, "co2_plan_fzgkm", 0.0) or 0.0, getattr(r, "kosten_plan", 0.0) or 0.0
-
-        plans = [plan(r) for r in members]
+        road = [r for r in members if r.bahn != "Ja"] if scenario == "M3" else members
+        plans = [shipment_values(r, scenario) for r in members]
         detail = relation_detail(result, route.key, scenario)
         out.append(
             RelationView(
@@ -109,6 +100,7 @@ def relations(result: Result, scenario: str) -> list[RelationView]:
                 fahrten_plan=detail.plan.fahrten,
             )
         )
+    result.memo[("relations", scenario)] = out
     return out
 
 
@@ -116,29 +108,32 @@ def _width(value: float, maximum: float) -> float:
     return 1.5 + 6 * math.sqrt(value / maximum) if maximum > 0 else 1.5
 
 
+def change(ist: float, plan: float) -> float | None:
+    """Relative Änderung gegen Ist; ``None``, wenn es keinen Bezugswert gibt."""
+    return plan / ist - 1 if ist else None
+
+
 def _popup(rel: RelationView, scenario: str) -> str:
-    delta = 0.0 if rel.co2_ist == 0 else rel.co2_plan / rel.co2_ist - 1
+    """Kurztext beim Überfahren; die vollständigen Werte stehen im Relationsdetail."""
+
+    def pair(ist: float, plan: float, unit: str) -> str:
+        if scenario == "Ist":
+            return fmt.with_unit(ist, unit)
+        delta = change(ist, plan)
+        text = f"{fmt.number(ist)} auf {fmt.with_unit(plan, unit)}"
+        return text if delta is None else f"{text} ({fmt.percent(delta, 0)})"
+
     rows = [
         ("Sendungen", fmt.number(rel.sendungen)),
-        ("Gewicht", fmt.with_unit(rel.gewicht_t, "t", 1)),
-        ("Distanz", f"{fmt.with_unit(rel.distanz_km, 'km', 1)} ({rel.quelle})"),
-        ("Lkw-Fahrten Ist", fmt.number(rel.fahrten_ist, 1)),
-        (f"Lkw-Fahrten {scenario}", fmt.number(rel.fahrten_plan, 1)),
-        ("Lkw-km Ist", fmt.with_unit(rel.lkw_km_ist, "km")),
-        (f"Lkw-km {scenario}", fmt.with_unit(rel.lkw_km_plan, "km")),
-        ("CO₂e Ist", fmt.with_unit(rel.co2_ist, "kg")),
-        (f"CO₂e {scenario}", fmt.with_unit(rel.co2_plan, "kg")),
-        ("Δ CO₂e", fmt.percent(delta)),
-        ("Kosten Ist", fmt.with_unit(rel.kosten_ist, "€")),
-        (f"Kosten {scenario}", fmt.with_unit(rel.kosten_plan, "€")),
-        ("davon Bahn", f"{rel.n_bahn} Sendungen"),
+        ("Lkw-km", pair(rel.lkw_km_ist, rel.lkw_km_plan, "km")),
+        ("CO₂e", pair(rel.co2_ist, rel.co2_plan, "kg")),
+        ("Kosten", pair(rel.kosten_ist, rel.kosten_plan, "€")),
     ]
-    body = "".join(
-        f"<tr><td>{html.escape(k)}</td><td style='text-align:right'>{html.escape(v)}</td></tr>"
-        for k, v in rows
-    )
-    title = html.escape(f"{rel.start} > {rel.ziel}")
-    return f"<b>{title}</b><table style='font-size:12px;margin-top:4px'>{body}</table>"
+    if rel.n_bahn:
+        rows.append(("Per Bahn", fmt.count(rel.n_bahn, "Sendung", "Sendungen")))
+    body = "".join(f"<tr><td>{html.escape(k)}</td><td>{html.escape(v)}</td></tr>" for k, v in rows)
+    title = html.escape(f"{short_name(rel.start)} > {short_name(rel.ziel)}")
+    return f"<b>{title}</b><table>{body}</table>"
 
 
 def arc(lat1: float, lon1: float, lat2: float, lon2: float, bulge: float) -> list[list[float]]:
@@ -160,16 +155,7 @@ def arc(lat1: float, lon1: float, lat2: float, lon2: float, bulge: float) -> lis
 
 
 Spec = tuple[list[list[float]], dict[str, object], str, str]
-"""Linie: Koordinaten, Leaflet-Optionen, Tooltip-HTML, Relationsschlüssel."""
-
-RELATION_EVENT = "tk-relation"
-TOUR_EVENT = "tk-tour"
-
-
-def bind_layer(layer: object, tooltip: str, key: str, event: str = RELATION_EVENT) -> None:
-    """Tooltip beim Überfahren und Klickereignis an Python (Spike R1: run_method mit Präfix ':')."""
-    layer.run_method("bindTooltip", tooltip, {"sticky": True})  # type: ignore[attr-defined]
-    layer.run_method(":on", "'click'", f"() => emitEvent({json.dumps(event)}, {json.dumps(key)})")  # type: ignore[attr-defined]
+"""Linie: Koordinaten, Darstellung (color, weight, opacity, dashArray), Tooltip-HTML, Relationsschlüssel."""
 
 
 def start_colors(rels: list[RelationView]) -> dict[str, str]:
@@ -191,7 +177,7 @@ def line_specs(
     start: str | None = None,
     highlight: dict[str, str] | None = None,
 ) -> list[Spec]:
-    """Linien einer Karte: (Koordinaten, Leaflet-Optionen, Tooltip-HTML, Relationsschlüssel).
+    """Linien einer Karte: (Koordinaten, Darstellung, Tooltip-HTML, Relationsschlüssel).
 
     Breite links und rechts aus derselben Größe (Lkw-km je Relation) mit gemeinsamem
     Maximum, damit eine dünnere Linie rechts tatsächlich weniger Lkw-km bedeutet. Die
@@ -219,6 +205,8 @@ def line_specs(
         def color(kind: str, rel: RelationView = rel, chosen: str | None = chosen) -> str:
             if chosen:
                 return chosen
+            if picked:
+                return DIMMED_COLOR  # one light grey: overlapping lines never add up to a selected look
             return by_start[rel.start] if color_by == "start" else MAP_LINES[kind][0]
 
         popup = _popup(rel, scenario)
@@ -288,7 +276,7 @@ def diff_specs(
         popup = _popup(rel, scenario)
         road = arc(rel.lat1, rel.lon1, rel.lat2, rel.lon2, ROAD_BULGE)
         ghost = {
-            "color": TOKENS["muted"],
+            "color": DIMMED_COLOR if dim else TOKENS["muted"],
             "weight": _width(rel.lkw_km_ist, km_max),
             "opacity": DIMMED_OPACITY / 2 if dim else 0.22,
         }
@@ -297,7 +285,7 @@ def diff_specs(
         if rel.lkw_km_plan > 0:
             color, pattern, _ = CHANGE_STYLES[change_class(rel.lkw_km_ist, rel.lkw_km_plan)]
             opts: dict[str, object] = {
-                "color": color,
+                "color": DIMMED_COLOR if dim else color,
                 "weight": _width(rel.lkw_km_plan, km_max),
                 "dashArray": pattern,
                 "opacity": opacity,
@@ -305,31 +293,13 @@ def diff_specs(
             specs.append((road, opts, popup, rel.key))
         if rel.n_bahn > 0:
             opts = {
-                "color": bahn,
+                "color": DIMMED_COLOR if dim else bahn,
                 "weight": _width(rel.lkw_km_bahn, km_max),
                 "dashArray": dash,
                 "opacity": opacity,
             }
             specs.append((arc(rel.lat1, rel.lon1, rel.lat2, rel.lon2, RAIL_BULGE), opts, popup, rel.key))
     return specs
-
-
-def diff_legend(scenario: str) -> None:
-    def swatch(color: str, dash: str, text: str, opacity: float = 1.0) -> None:
-        with ui.row().classes("items-center gap-1"):
-            ui.html(
-                f'<svg width="36" height="10" aria-hidden="true"><line x1="0" y1="5" x2="36" y2="5" '
-                f'stroke="{color}" stroke-opacity="{opacity}" stroke-width="6" stroke-dasharray="{dash}"/></svg>'
-            )
-            ui.label(text).classes("tk-label")
-
-    with ui.row().classes("items-center gap-4 flex-wrap"):
-        swatch(TOKENS["muted"], "", "Ist, hell", 0.3)
-        for color, pattern, text in CHANGE_STYLES.values():
-            swatch(color, pattern, text)
-        if scenario == "M3":
-            swatch(*MAP_LINES["bahn"], "Bahn, gestrichelt")
-        ui.label("Luftlinie, schematisch").classes("tk-label")
 
 
 Node = tuple[str, float, float, str]
@@ -348,33 +318,6 @@ def nodes(result: Result, start: str | None = None) -> list[Node]:
     return list(out.values())
 
 
-def legend(scenario: str, color_by: str = "start", starts: dict[str, str] | None = None) -> None:
-    def swatch(color: str, dash: str, text: str) -> None:
-        with ui.row().classes("items-center gap-1"):
-            ui.html(
-                f'<svg width="36" height="10" aria-hidden="true"><line x1="0" y1="5" x2="36" y2="5" '
-                f'stroke="{color}" stroke-width="4" stroke-dasharray="{dash}"/></svg>'
-            )
-            ui.label(text).classes("tk-label")
-
-    with ui.row().classes("items-center gap-4 flex-wrap"):
-        if color_by == "start" and starts:
-            for name, color in starts.items():
-                swatch(color, "", f"Start {short_name(name)}")
-            if scenario == "M3":
-                swatch(TOKENS["muted"], MAP_LINES["bahn"][1], "Bahn, gestrichelt")
-        else:
-            items = [("ist", "Ist, Einzelversand")]
-            if scenario != "Ist":
-                items.append(("lkw", f"{scenario}, Lkw"))
-            if scenario == "M3":
-                items.append(("bahn", "M3, Bahn, gestrichelt"))
-            for key, text in items:
-                color, dash = MAP_LINES[key]
-                swatch(color, dash, text)
-        ui.label("Luftlinie, schematisch").classes("tk-label")
-
-
 def svg_network(
     result: Result,
     scenario: str,
@@ -385,7 +328,7 @@ def svg_network(
     start: str | None = None,
     highlight: dict[str, str] | None = None,
 ) -> str:
-    """Knoten-Kanten-Ansicht ohne Kacheln (Rückfall bei fehlendem Netz), gleiche Linien wie die Karte."""
+    """Knoten-Kanten-Ansicht für Browser ohne WebGL, gleiche Linien wie die Karte."""
     rels = relations(result, scenario)
     if not rels:
         return ""
@@ -406,11 +349,11 @@ def svg_network(
     parts = [
         f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Knoten-Kanten-Ansicht">'
     ]
-    parts.append(f'<rect width="{width}" height="{height}" fill="{TOKENS["surface"]}"/>')
+    parts.append(f'<rect width="{width}" height="{height}" fill="{MAP_PAPER}"/>')
     for coords, opts, popup, _key in line_specs(result, scenario, side, color_by, start, highlight):
         points = " ".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in coords))
         dash = opts.get("dashArray", "")
-        title = html.escape(popup.split("</b>")[0].replace("<b>", ""))
+        title = popup.split("</b>")[0].replace("<b>", "")  # already escaped in _popup
         parts.append(
             f'<polyline points="{points}" fill="none" stroke="{opts["color"]}" '
             f'stroke-opacity="{opts["opacity"]}" stroke-width="{float(str(opts["weight"])):.1f}" '
@@ -429,462 +372,140 @@ def svg_network(
     return "".join(parts)
 
 
-GERMANY = Path(__file__).resolve().parents[1] / "assets" / "geo" / "germany.json"
-"""Umriss Deutschlands (Natural Earth 1:110m, gemeinfrei) als Hintergrund der Startseiten-Karte."""
-STORY_LABELS = ("Hamburg", "Berlin", "München", "Köln", "Dresden")
-"""Beschriftete Ziele der Startseiten-Karte; alle übrigen Ziele nur als Punkt, damit nichts überlappt."""
+# ---------- Szenen für das Kartenelement ----------
+
+Roads = Mapping[str, Sequence[Sequence[float]]]
+"""Straßenverlauf je Relation: gefalteter Schlüssel zu ``[[Breite, Länge], ...]``."""
+
+LANE_PX = 3.5
+"""Versatz je Startort auf gemeinsamen Straßen, damit parallele Relationen nebeneinander liegen."""
+
+MODES = {"nachher": "Plan", "diff": "Unterschied zum Einzelversand"}
+"""Ansichten der Vergleichskarte."""
 
 
-@functools.cache
-def _germany() -> list[tuple[float, float]]:
-    return [(lat, lon) for lon, lat in json.loads(GERMANY.read_text(encoding="utf-8"))["lonlat"]]
+def _pattern(dash: object) -> int:
+    if not dash:
+        return SOLID
+    return DASHED if dash == MAP_LINES["bahn"][1] else DOTTED
 
 
-def svg_story(
-    result: Result, scenario: str = "M3", width: int = 560, height: int = 720, captions: bool = True
-) -> str:
-    """Startseiten-Karte als Ablauf: Einzelfahrten blenden aus, gebündelte Touren und Bahn zeichnen sich ein.
-
-    Gleiche Linien wie ``line_specs`` (Luftlinie, schematisch) auf dem Umriss Deutschlands; die Bewegung
-    steckt in CSS (``tk-story-*`` in ``theme.py``), ohne Bewegung steht das Nachher-Bild.
-    """
-    if not relations(result, scenario):
-        return ""
-    outline = _germany()
-    lats, lons = [p[0] for p in outline], [p[1] for p in outline]
-    lat_min, lat_max, lon_min, lon_max = min(lats), max(lats), min(lons), max(lons)
-    kx = math.cos(math.radians((lat_min + lat_max) / 2))
-    pad = 28
-    scale = min((width - 2 * pad) / ((lon_max - lon_min) * kx), (height - 2 * pad) / (lat_max - lat_min))
-    off_x = (width - (lon_max - lon_min) * kx * scale) / 2
-    off_y = (height - (lat_max - lat_min) * scale) / 2
-
-    def xy(lat: float, lon: float) -> tuple[float, float]:
-        return off_x + (lon - lon_min) * kx * scale, off_y + (lat_max - lat) * scale
-
-    def path(coords: list[list[float]]) -> str:
-        return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in coords))
-
-    def stroke(opts: dict[str, object], factor: float) -> str:
-        return f"{float(str(opts['weight'])) * factor:.1f}"
-
-    land = " ".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in outline))
-    k = result.kpis[scenario]
-    parts = [
-        f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Karte: Einzelversand gegen '
-        f'{html.escape(SCENARIO_LABEL[scenario])}, Luftlinie, schematisch">',
-        f'<polygon points="{land}" fill="{TOKENS["canvas"]}"/>',
-        '<g class="tk-story-ist" fill="none" stroke-linecap="round">',
+def _points(result: Result, start: str | None) -> list[Point]:
+    return [
+        Point(short_name(name), lat, lon, color or TOKENS["text"], 7.0 if color else 4.5, bool(color))
+        for name, lat, lon, color in nodes(result, start)
     ]
-    for coords, opts, _popup_html, _key in line_specs(result, scenario, "vorher", "szenario"):
-        parts.append(
-            f'<path d="{path(coords)}" stroke="{opts["color"]}" stroke-opacity="0.55" '
-            f'stroke-width="{stroke(opts, 0.5)}"/>'
+
+
+def relation_scene(
+    result: Result,
+    scenario: str,
+    mode: str,
+    roads: Roads | None = None,
+    color_by: str = "start",
+    start: str | None = None,
+    highlight: dict[str, str] | None = None,
+    rails: Roads | None = None,
+) -> Scene:
+    """Szene der Vergleichskarte: ``mode`` ist ``vorher``, ``nachher`` oder ``diff`` (Schlüssel von MODES)."""
+    if scenario == "Ist":
+        mode = "vorher"
+    specs = (
+        diff_specs(result, scenario, start, highlight)
+        if mode == "diff"
+        else line_specs(result, scenario, mode, color_by, start, highlight)
+    )
+    rels = {r.key: r for r in relations(result, scenario)}
+    lanes = {
+        s: i - (len(starts) - 1) / 2
+        for starts in [start_colors(list(rels.values()))]
+        for i, s in enumerate(starts)
+    }
+    picked = {fold(k) for k in (highlight or {})}  # chosen relations lie on top, otherwise thin above wide
+    scene = Scene(name=mode, points=_points(result, start))
+    for coords, opts, tip, key in specs:
+        rel = rels[key]
+        rail = opts.get("dashArray") == MAP_LINES["bahn"][1]
+        road = ((rails if rail else roads) or {}).get(fold(key))
+        gid = f"{'bahn' if rail else 'strasse' if road else 'luft'}:{key}"
+        scene.geometry[gid] = [list(p) for p in road] if road else coords
+        weight = float(str(opts["weight"]))
+        scene.lines.append(
+            Line(
+                key=key,
+                title=f"{short_name(rel.start)} > {short_name(rel.ziel)}",
+                geometry=gid,
+                color=str(opts["color"]),
+                width=weight,
+                opacity=float(str(opts["opacity"])),
+                pattern=_pattern(opts.get("dashArray")),
+                offset=LANE_PX * lanes[rel.start] if road else 0.0,
+                order=(100 if fold(key) in picked else 0) - weight,
+                tip=tip,
+            )
         )
-    parts.append('</g><g class="tk-story-plan" fill="none" stroke-linecap="round">')
-    rail: list[str] = []
-    for coords, opts, _popup_html, _key in line_specs(result, scenario, "nachher", "szenario"):
-        if opts.get("dashArray"):
-            rail.append(
-                f'<path d="{path(coords)}" stroke="{opts["color"]}" stroke-width="{stroke(opts, 0.45)}" '
-                f'stroke-dasharray="6 5"/>'
-            )
-        else:
-            parts.append(
-                f'<path d="{path(coords)}" pathLength="1" stroke="{opts["color"]}" stroke-opacity="0.85" '
-                f'stroke-width="{stroke(opts, 0.5)}"/>'
-            )
-    parts.append(f'</g><g class="tk-story-cap" fill="none" stroke-linecap="round">{"".join(rail)}</g>')
-    for name, lat, lon, color in nodes(result):
-        x, y = xy(lat, lon)
-        label = short_name(name)
-        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{4 if color else 2.5}" fill="{TOKENS["text"]}"/>')
-        if color or label in STORY_LABELS:
-            weight = "600" if color else "400"
-            parts.append(
-                f'<text x="{x + 8:.1f}" y="{y + 4:.1f}" font-size="13" font-weight="{weight}" '
-                f'fill="{TOKENS["text"]}" stroke="{TOKENS["bg"]}" stroke-width="4" paint-order="stroke" '
-                f'stroke-linejoin="round" style="font-family:var(--font-body)">{html.escape(label)}</text>'
-            )
-    big = 'style="font-family:var(--font-display);letter-spacing:-0.03em" font-size="40" font-weight="500"'
-    small = f'style="font-family:var(--font-body)" font-size="14" fill="{TOKENS["muted"]}"'
-    if not captions:
-        return "".join([*parts, "</svg>"])
-    parts += [
-        f'<g class="tk-story-tag"><text x="{pad}" y="{pad + 36}" {big} fill="{TOKENS["text"]}">Vorher</text>',
-        f'<text x="{pad}" y="{pad + 60}" {small}>Einzelversand</text></g>',
-        f'<g class="tk-story-tag is-plan"><text x="{pad}" y="{pad + 36}" {big} fill="{TOKENS["accent"]}">'
-        f"{html.escape(fmt.percent(k.delta_co2_fzgkm, 1))}</text>",
-        f'<text x="{pad}" y="{pad + 60}" {small}>CO₂e, {html.escape(SCENARIO_LABEL[scenario])}</text></g>',
-        "</svg>",
-    ]
-    return "".join(parts)
+    return scene
 
 
-def draw_tour(
-    m: ui.leaflet,
-    points: list[tuple[float, float]],
-    labels: list[str],
-    per_stop: dict[str, int],
-    route: Any | None,
-) -> list[object]:
-    """Ist als Stern vom Start zu jedem Ziel (Breite: Sendungen je Ziel), Plan als Tour mit Stopps.
+def road_scene(result: Result, roads: Roads, tips: Mapping[str, str]) -> Scene:
+    """Straßenrouten neben der Luftlinie; ``tips`` ist der Kurztext je Relation."""
+    air, dash = MAP_LINES["luft"]
+    street, _ = MAP_LINES["strasse"]
+    scene = Scene(name="strasse", points=_points(result, None))
+    for rel in relations(result, "Ist"):
+        title, tip = f"{short_name(rel.start)} > {short_name(rel.ziel)}", tips.get(fold(rel.key), "")
+        scene.geometry[f"direkt:{rel.key}"] = [[rel.lat1, rel.lon1], [rel.lat2, rel.lon2]]
+        scene.lines.append(Line(rel.key, title, f"direkt:{rel.key}", air, 1.8, 0.8, _pattern(dash), tip=tip))
+        road = roads.get(fold(rel.key))
+        if road:
+            scene.geometry[f"strasse:{rel.key}"] = [list(p) for p in road]
+            scene.lines.append(
+                Line(rel.key, title, f"strasse:{rel.key}", street, 2.6, 0.85, tip=tip, order=1)
+            )
+    return scene
 
-    ``per_stop`` zählt Sendungen je gefaltetem Zielnamen; ``route`` ist eine Straßenroute aus dem
-    Cache oder ``None`` (dann schematisch). Gibt die Ebenen zurück, damit der Aufrufer sie entfernt.
+
+def tour_scene(
+    start: tuple[str, float | None, float | None],
+    stops: Sequence[StopLoad],
+    road: Sequence[Sequence[float]] | None,
+    name: str = "tour",
+) -> Scene:
+    """Einzelfahrten als Stern vom Start (Breite: Sendungen je Ziel), darüber die Tour mit nummerierten Stopps.
+
+    Reihenfolge und Nummern kommen aus ``stops`` (Excel v13) und stehen genauso in der Tabelle "Ladung je Stopp".
+    ``road`` ist die Straßenroute der Tour oder ``None`` (dann verbindet die Tour die Stopps schematisch).
+    Ein zweimal angefahrener Ort ist ein Punkt mit beiden Nummern; Stopps ohne Koordinaten fehlen auf der Karte,
+    ohne Koordinaten des Startorts bleibt sie leer.
+    Die Rückfahrt gehört nicht zur Systemgrenze.
     """
-    layers: list[object] = []
-    if not points:
-        return layers
-    start = points[0]
-    ist_color, _ = MAP_LINES["ist"]
-    for name, p in zip(labels[1:], points[1:], strict=True):
-        n = per_stop.get(fold(name), 1)
-        layers.append(
-            m.generic_layer(
-                name="polyline",
-                args=[[list(start), list(p)], {"color": ist_color, "weight": 1.5 + 2 * n, "opacity": 0.6}],
-            )
+    scene = Scene(name=name, clickable=False)
+    ist, lkw = MAP_LINES["ist"][0], MAP_LINES["lkw"][0]
+    label, lat, lon = start
+    if lat is None or lon is None:
+        return scene
+    origin = [lat, lon]
+    path = [origin]
+    places: dict[str, tuple[StopLoad, list[float], list[str], int]] = {}
+    for stop in stops:
+        if stop.lat is None or stop.lon is None:
+            continue
+        at = [stop.lat, stop.lon]
+        path.append(at)
+        _, _, numbers, n = places.get(fold(stop.place), (stop, at, [], 0))
+        places[fold(stop.place)] = (stop, at, [*numbers, str(stop.seq)], n + len(stop.shipment_ids))
+    scene.points.append(Point(short_name(label), lat, lon, TOKENS["text"], 8.0, True))
+    for i, (stop, at, numbers, n) in enumerate(places.values(), start=1):
+        gid = f"{name}:einzel:{i}"
+        scene.geometry[gid] = [origin, at]
+        tip = f"<b>{html.escape(short_name(stop.place))}</b><p>{n} Sendung{'' if n == 1 else 'en'} im Einzelversand</p>"
+        scene.lines.append(Line(f"einzel:{i}", stop.place, gid, ist, 1.5 + 1.5 * min(n, 5), 0.55, tip=tip))
+        scene.points.append(
+            Point(short_name(stop.place), at[0], at[1], TOKENS["text"], 10.0, number=", ".join(numbers))
         )
-    if route is not None:
-        color, _ = MAP_LINES["lkw"]
-        layers.append(m.generic_layer(name="polyline", args=[route.geometry, {"color": color, "weight": 4}]))
-    else:
-        color, dash = MAP_LINES["luft"]
-        layers.append(
-            m.generic_layer(
-                name="polyline",
-                args=[[list(p) for p in points], {"color": color, "weight": 3, "dashArray": dash}],
-            )
-        )
-    markers = []
-    for i, (name, p) in enumerate(zip(labels, points, strict=True)):
-        marker = m.generic_layer(
-            name="circleMarker",
-            args=[
-                list(p),
-                {
-                    "radius": 7,
-                    "color": TOKENS["text"],
-                    "fillColor": TOKENS["surface"],
-                    "fillOpacity": 1,
-                    "weight": 2,
-                },
-            ],
-        )
-        markers.append((marker, f"{'Start' if i == 0 else i}: {name}"))
-        layers.append(marker)
-
-    async def bind() -> None:
-        await m.initialized()
-        for marker, text in markers:
-            marker.run_method("bindTooltip", text, {"permanent": True, "direction": "right"})
-        lats = [p[0] for p in points]
-        lons = [p[1] for p in points]
-        m.run_map_method("fitBounds", [[min(lats), min(lons)], [max(lats), max(lons)]], {"padding": [40, 40]})
-
-    ui.timer(0.2, bind, once=True)
-    return layers
-
-
-def view_for(
-    bounds: list[list[float]], width_px: int = 460, height_px: int = 420
-) -> tuple[tuple[float, float], int]:
-    """Mittelpunkt und ganzzahliger Zoom, bei dem alle Relationen in die Karte passen (Web-Mercator)."""
-    (lat1, lon1), (lat2, lon2) = bounds
-    center = ((lat1 + lat2) / 2, (lon1 + lon2) / 2)
-
-    def merc(lat: float) -> float:
-        return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
-
-    span_x = max(abs(lon2 - lon1), 0.01) / 360
-    span_y = max(abs(merc(lat2) - merc(lat1)), 0.0001) / (2 * math.pi)
-    zoom = min(math.log2(width_px / 256 / span_x), math.log2(height_px / 256 / span_y))
-    return center, max(3, min(12, math.floor(zoom)))
-
-
-class MapView:
-    """Zwei synchronisierte Karten (Vorher, Nachher) mit Rückfall auf SVG."""
-
-    def __init__(self, initial: Result | None = None) -> None:
-        center, zoom = GERMANY_CENTER, 6
-        if initial is not None:
-            rels = relations(initial, "Ist")
-            if rels:
-                lats = [v for r in rels for v in (r.lat1, r.lat2)]
-                lons = [v for r in rels for v in (r.lon1, r.lon2)]
-                center, zoom = view_for([[min(lats), min(lons)], [max(lats), max(lons)]])
-        self._view = (center, zoom)
-        self._ready = False
-        self.result: Result | None = None
-        self.scenario = "M3"
-        self.offline = False
-        self._layers: dict[str, list[object]] = {"vorher": [], "nachher": [], "diff": []}
-        self._syncing = False
-        self.highlight: dict[str, str] = {}
-        """Ausgewählte Relationen und ihre Farbe (Routenvergleich)."""
-        self.root = ui.column().classes("w-full gap-2")
-        with self.root:
-            with (
-                ui.row().classes("w-full items-center justify-end"),
-                ui.button("Ansicht").props('outline no-caps color=dark aria-haspopup="menu"'),
-                ui.menu().props('anchor="bottom right" self="top right"'),
-                ui.column().classes("gap-3 p-4"),
-            ):
-                ui.label("Darstellung").classes("tk-label")
-                self.mode = ui.toggle(
-                    {"karte": "Nebeneinander", "diff": "Differenz", "netz": "Knoten-Kanten"},
-                    value="karte",
-                    on_change=lambda _: self._apply_mode(),
-                ).props("no-caps unelevated toggle-color=dark")
-                ui.label("Startort").classes("tk-label")
-                self.start_filter = ui.toggle(
-                    {"": "Alle Startorte"}, value="", on_change=lambda _: self.render()
-                ).props("no-caps unelevated toggle-color=dark")
-                with ui.column().classes("gap-3") as self.color_row:
-                    ui.label("Farbe nach").classes("tk-label")
-                    self.color_by = ui.toggle(
-                        {"start": "Startort", "szenario": "Szenario"},
-                        value="start",
-                        on_change=lambda _: self.render(),
-                    ).props("no-caps unelevated toggle-color=dark")
-            with ui.column().classes("w-full gap-1") as self.diff_col:
-                self.title_diff = ui.label("Differenz").classes("tk-label")
-                with ui.element("div").classes("w-full") as self.box_diff:
-                    self.map_diff = (
-                        ui.leaflet(center=center, zoom=zoom)
-                        .classes("w-full")
-                        .style("height:clamp(480px, 64vh, 760px)")
-                    )
-                self.hint_diff = ui.label(
-                    "Ist gewählt. M2 oder M3 wählen, um die Differenz zu sehen."
-                ).classes("tk-note")
-            with ui.row().classes("w-full gap-2 no-wrap tk-two-col") as self.pair:
-                with ui.column().classes("flex-1 gap-1 min-w-0"):
-                    self.title_left = ui.label("Vorher: Ist").classes("tk-label")
-                    # Toggle a wrapper, never the map: set_visibility rewrites the element's classes
-                    # and drops the ones Leaflet added itself (leaflet-container), which hides tiles.
-                    with ui.element("div").classes("w-full") as self.box_left:
-                        self.map_left = (
-                            ui.leaflet(center=center, zoom=zoom)
-                            .classes("w-full")
-                            .style("height:clamp(420px, 58vh, 680px)")
-                        )
-                    self.svg_left = ui.html("").classes("w-full")
-                with ui.column().classes("flex-1 gap-1 min-w-0"):
-                    self.title_right = ui.label("Nachher").classes("tk-label")
-                    # Toggle a wrapper, never the map: set_visibility rewrites the element's classes
-                    # and drops the ones Leaflet added itself (leaflet-container), which hides tiles.
-                    with ui.element("div").classes("w-full") as self.box_right:
-                        self.map_right = (
-                            ui.leaflet(center=center, zoom=zoom)
-                            .classes("w-full")
-                            .style("height:clamp(420px, 58vh, 680px)")
-                        )
-                    self.svg_right = ui.html("").classes("w-full")
-                    self.hint_right = ui.label(
-                        "Ist gewählt. M2 oder M3 wählen, um Vorher und Nachher zu vergleichen."
-                    ).classes("tk-note")
-                    self.hint_right.set_visibility(False)
-            self.legend_box = ui.row().classes("w-full")
-            self.notice = ui.label("").classes("tk-note")
-            self.notice.set_visibility(False)
-        for src, dst in ((self.map_left, self.map_right), (self.map_right, self.map_left)):
-            src.on("map-moveend", lambda e, d=dst: self._sync(e.args, d))
-        self._apply_mode()
-
-    def _sync(self, args: dict[str, object], dst: ui.leaflet) -> None:
-        if self._syncing:
-            return
-        self._syncing = True
-        try:
-            center = args.get("center")
-            zoom = args.get("zoom")
-            if isinstance(center, dict):
-                target = (float(center["lat"]), float(center["lng"]))
-            elif isinstance(center, list | tuple):
-                target = (float(center[0]), float(center[1]))
-            else:
-                return
-            # Only move when the other map differs, otherwise both maps echo each other.
-            current = dst.center
-            if abs(current[0] - target[0]) > 1e-4 or abs(current[1] - target[1]) > 1e-4:
-                dst.set_center(target)
-            if isinstance(zoom, int | float) and int(zoom) != dst.zoom:
-                dst.set_zoom(int(zoom))
-        finally:
-            self._syncing = False
-
-    async def probe_tiles(self) -> None:
-        """Prüft einmal, ob der Kachelserver erreichbar ist; sonst Knoten-Kanten-Ansicht."""
-        script = (
-            "new Promise(r => { const i = new Image(); const t = setTimeout(() => r(false), 10000);"
-            f" i.onload = () => {{ clearTimeout(t); r(true); }}; i.onerror = () => {{ clearTimeout(t); r(false); }};"
-            f" i.src = '{TILE_PROBE}'; }})"
-        )
-        try:
-            ok = await ui.run_javascript(script, timeout=12)
-        except TimeoutError:
-            ok = False
-        if not ok:
-            self.offline = True
-            self.mode.set_value("netz")
-            self.notice.set_text(
-                "Kartenkacheln nicht erreichbar: Knoten-Kanten-Ansicht aus denselben Koordinaten."
-            )
-            self.notice.set_visibility(True)
-
-    def _apply_mode(self) -> None:
-        self._visibility()
-        self.render()
-
-    def _visibility(self) -> None:
-        """Karte, Differenz oder SVG je Modus; bei Szenario Ist zeigt die Planseite einen Hinweis."""
-        mode = self.mode.value
-        net, diff = mode == "netz", mode == "diff"
-        no_plan = self.scenario == "Ist"
-        self.pair.set_visibility(not diff)
-        self.diff_col.set_visibility(diff)
-        self.hint_diff.set_visibility(no_plan)
-        boxes = (
-            (self.box_left, self.map_left, mode == "karte"),
-            (self.box_right, self.map_right, mode == "karte" and not no_plan),
-            (self.box_diff, self.map_diff, diff and not no_plan),
-        )
-        for box, m, show in boxes:
-            was_hidden = not box.visible
-            box.set_visibility(show)
-            if show and self._ready and was_hidden:
-                # Leaflet measures 0 x 0 while hidden; re-measure once the container is visible
-                # and align it with the left map, which stayed visible.
-                ui.timer(0.3, lambda m=m: self._remeasure(m), once=True)
-        self.svg_left.set_visibility(net)
-        self.svg_right.set_visibility(net and not no_plan)
-        self.hint_right.set_visibility(no_plan)
-
-    def _remeasure(self, m: ui.leaflet) -> None:
-        ref = self.map_left if m is not self.map_left else self.map_right
-        m.run_map_method("invalidateSize")
-        m.run_map_method("setView", list(ref.center), ref.zoom)
-
-    async def settle(self) -> None:
-        """Nach dem Einblenden des umgebenden Tabs die sichtbaren Karten neu vermessen."""
-        visible = {"karte": (self.map_left, self.map_right), "diff": (self.map_diff,)}
-        for m in visible.get(str(self.mode.value), ()):
-            await m.initialized()
-            m.run_map_method("invalidateSize")
-
-    def update(self, result: Result, scenario: str) -> None:
-        self.result, self.scenario = result, scenario
-        self._visibility()
-        self.render()
-
-    def set_highlight(self, highlight: dict[str, str]) -> None:
-        self.highlight = dict(highlight)
-        self.render()
-
-    def _sync_start_options(self) -> None:
-        assert self.result is not None
-        starts = sorted({r.start for r in relations(self.result, "Ist")})
-        options = {"": "Alle Startorte"} | {s: short_name(s) for s in starts}
-        if options != self.start_filter.options:
-            self.start_filter.set_options(
-                options, value=self.start_filter.value if self.start_filter.value in options else ""
-            )
-
-    def render(self) -> None:
-        if self.result is None:
-            return
-        self._sync_start_options()
-        color_by = str(self.color_by.value)
-        start = str(self.start_filter.value) or None
-        self.title_left.set_text("Vorher: Ist (Einzelversand)")
-        self.title_right.set_text(
-            "Nachher" if self.scenario == "Ist" else f"Nachher: {SCENARIO_LABEL[self.scenario]}"
-        )
-        diff = self.mode.value == "diff"
-        self.color_row.set_visibility(not diff)
-        self.title_diff.set_text(
-            f"Differenz: Ist gegen {SCENARIO_LABEL[self.scenario]}" if self.scenario != "Ist" else "Differenz"
-        )
-        self.legend_box.clear()
-        with self.legend_box:
-            if diff:
-                diff_legend(self.scenario)
-            else:
-                legend(self.scenario, color_by, start_colors(relations(self.result, "Ist")))
-        if self.mode.value == "netz":
-            for side, box in (("vorher", self.svg_left), ("nachher", self.svg_right)):
-                box.set_content(
-                    svg_network(
-                        self.result,
-                        self.scenario,
-                        side,
-                        color_by=color_by,
-                        start=start,
-                        highlight=self.highlight,
-                    )
-                )
-            return
-        pending: list[tuple[ui.leaflet, object, str, str]] = []
-        labels: list[tuple[object, str, bool]] = []
-        drawn = (
-            [("diff", self.map_diff, diff_specs(self.result, self.scenario, start, self.highlight))]
-            if diff
-            else [
-                (side, m, line_specs(self.result, self.scenario, side, color_by, start, self.highlight))
-                for side, m in (("vorher", self.map_left), ("nachher", self.map_right))
-            ]
-        )
-        for side, m, specs in drawn:
-            for layer in self._layers[side]:
-                m.remove_layer(layer)  # type: ignore[arg-type]
-            self._layers[side] = []
-            for coords, opts, popup, key in specs:
-                layer = m.generic_layer(name="polyline", args=[coords, opts])
-                self._layers[side].append(layer)
-                pending.append((m, layer, popup, key))
-            if not specs:
-                continue
-            for name, lat, lon, color in nodes(self.result, start):
-                is_start = bool(color)
-                marker = m.generic_layer(
-                    name="circleMarker",
-                    args=[
-                        [lat, lon],
-                        {
-                            "radius": 7 if is_start else 4,
-                            "color": TOKENS["surface"],
-                            "weight": 2 if is_start else 1,
-                            "fillColor": color or TOKENS["text"],
-                            "fillOpacity": 1,
-                            "interactive": False,
-                        },
-                    ],
-                )
-                self._layers[side].append(marker)
-                labels.append((marker, short_name(name), is_start))
-
-        async def bind() -> None:
-            # Tooltips and clicks can only be bound once the layers exist in the browser (spike S14).
-            for m in (self.map_left, self.map_right, self.map_diff):
-                await m.initialized()
-            if not self._ready:
-                # Leaflet measures its container at creation; re-measure once the layout is final.
-                self._ready = True
-                for m in (self.map_left, self.map_right, self.map_diff):
-                    m.run_map_method("invalidateSize")
-                    m.run_map_method("setView", list(self._view[0]), self._view[1])
-            for _, layer, popup, key in pending:
-                bind_layer(
-                    layer, popup + "<div style='margin-top:4px'>Klick: Vergleich Ist gegen Plan</div>", key
-                )
-            for marker, text, is_start in labels:
-                css = "tk-map-label tk-map-start" if is_start else "tk-map-label"
-                marker.run_method(  # type: ignore[attr-defined]
-                    "bindTooltip",
-                    text,
-                    {"permanent": True, "direction": "right", "offset": [6, 0], "className": css},
-                )
-
-        ui.timer(0.1, bind, once=True)
+    if len(path) > 1:
+        gid = f"{name}:tour"
+        scene.geometry[gid] = [list(p) for p in (road or path)]
+        style = SOLID if road else DOTTED
+        scene.lines.append(Line("tour", "Tour", gid, lkw, 4.0, 0.95, style, order=1, tip="<b>Sammeltour</b>"))
+    return scene

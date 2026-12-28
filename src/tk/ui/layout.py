@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 from nicegui import ui
 
 from tk.ui import components
 from tk.ui import format as fmt
-from tk.ui.brand import logo
+from tk.ui.brand import BRAND, logo
 from tk.ui.icons import icon
 from tk.ui.state import Session
 from tk.ui.theme import ScenarioToggle, apply_theme
-
-BRAND = "TourKlima"
-"""Markenname in Texten; die Wortmarke schreibt ihn klein (``brand.logo``)."""
+from tk.workbook import DEFAULT_WORKBOOK, MODEL_VERSION
 
 CLAIM = "Transportplanung mit CO₂e-Bilanz"
 
@@ -23,41 +22,55 @@ SCENARIO_LABEL = {"Ist": "Ist (Einzelversand)", "M2": "M2 Bündelung", "M3": "M3
 ATTRIBUTION = (
     "© OpenStreetMap contributors (Kartendaten, ODbL)",
     "Postleitzahl- und Ortsdaten: GeoNames, geonames.org, CC BY 4.0",
-    "Rechenmodell: Excel v11, Python-Port",
     "Design: open-design warm-editorial (Apache 2.0), typeui (MIT)",
 )
 
-PAGES = (("/", "Start"), ("/rechnen", "Planer"), ("/ergebnis", "Ergebnis"), ("/info", "So funktioniert's"))
+PAGES = (("/", "Start"), ("/rechnen", "Planer"), ("/info", "So funktioniert's"))
+SHORT = {"/info": "Info"}
+PAGE_ICONS = {"/": "house", "/rechnen": "route", "/info": "book"}
+"""Kurze Beschriftung für schmale Bildschirme, damit alle Seiten in die Kopfzeile passen."""
+
 """Seiten in der Navigation: Pfad und Beschriftung."""
 
 WIZARD_STEPS = (
     (1, "Sendungen", "/rechnen?schritt=1"),
-    (2, "Prüfen", "/rechnen?schritt=2"),
-    (3, "Regeln", "/rechnen?schritt=3"),
-    (4, "Ergebnis", "/ergebnis"),
+    (2, "Regeln", "/rechnen?schritt=2"),
+    (3, "Ergebnis", "/ergebnis"),
 )
 """Ablauf: Nummer, Beschriftung, Ziel."""
 
 
 def nav(active: str) -> None:
-    """Kopfzeile: Logo links, Seitenlinks mittig, eine Aktion rechts; aktive Seite per aria-current."""
+    """Kopfzeile aller Seiten: Sprunglink, Logo links, Seiten rechts; aktive Seite per aria-current.
+
+    Unter 700 px steht die Seitenauswahl mit Icons am unteren Rand (nur CSS, dasselbe Element).
+    """
     with ui.element("header").classes("tk-nav"), ui.element("div").classes("tk-nav-inner"):
+        ui.link("Zum Inhalt springen", "#inhalt").classes("tk-skip")
         with ui.link(target="/").classes("tk-brand").props(f'aria-label="{BRAND}, Startseite"'):
             ui.html(logo())
         with ui.element("nav").classes("tk-pagenav").props('aria-label="Seiten"'):
             for href, text in PAGES:
-                link = ui.link(text, href)
+                link = ui.link(target=href)
                 if href == active:
                     link.props('aria-current="page"')
-        with ui.element("div").classes("tk-nav-cta"):
-            if active not in ("/rechnen", "/ergebnis"):
-                ui.button("Planer starten", on_click=lambda: ui.navigate.to("/rechnen")).props(
-                    "outline no-caps color=dark"
-                )
+                with link:
+                    ui.html(icon(PAGE_ICONS[href], "md"), sanitize=False).classes("tk-nav-icon")
+                    ui.label(text).classes("tk-long" if href in SHORT else "")
+                    if href in SHORT:
+                        ui.label(SHORT[href]).classes("tk-short")
+
+
+@contextmanager
+def main_area() -> Iterator[None]:
+    """Hauptinhalt und Ziel des Sprunglinks; die Fußzeile steht daneben, nicht darin."""
+    # A plain box: NiceGUI already wraps every page in Quasar's <main>, a second one would be a duplicate landmark.
+    with ui.element("div").classes("tk-main").props('id="inhalt" tabindex="-1"'):
+        yield
 
 
 class Stepper:
-    """Stepper des Ablaufs: Sendungen, Prüfen, Regeln, Ergebnis.
+    """Stepper des Ablaufs: Sendungen, Regeln, Ergebnis.
 
     Steht auf der Seite Ergebnis. Erledigte Schritte tragen einen Haken und führen zum Abschnitt im Planer;
     ohne gültige Sendung sind die folgenden gesperrt.
@@ -74,9 +87,8 @@ class Stepper:
         n_changed = len(self.s.changes)
         meta = {
             1: f"{fmt.number(n_valid)} gültig" if n_valid else "offen",
-            2: "geprüft" if n_valid and active > 2 else "",
-            3: "Standard" if n_changed == 0 else f"{n_changed} geändert",
-            4: r.status if r is not None and n_valid and active == 4 else "",
+            2: "Standard" if n_changed == 0 else f"{n_changed} geändert",
+            3: r.status if r is not None and n_valid and active == 3 else "",
         }
         self.box.clear()
         with self.box:
@@ -120,18 +132,25 @@ def end(session: Session, credits: bool = False) -> None:
             for href, text in PAGES:
                 ui.link(text, href)
             ui.link("Prüfungen", "/info?tab=pruefungen")
-        ui.label(f"{session.base.source}, Seminar BLO513/WPML733").classes("tk-foot-end")
+        ui.label(f"Rechenmodell Excel {MODEL_VERSION}, Seminar BLO513/WPML733").classes("tk-foot-end")
         with ui.element("div").classes("tk-foot-credits"):
             ui.label(" · ".join(ATTRIBUTION))
             if credits:
                 ui.link("Bildnachweise", "/info?tab=annahmen#bildnachweise")
 
 
-def missing_workbook() -> None:
+def missing_workbook(readable: bool = True) -> None:
+    """Ohne Mappe rechnet nichts: Ursache und nächster Schritt statt einer leeren Seite."""
     apply_theme()
+    if not readable:
+        cause = f"Die Excel-Mappe lässt sich nicht lesen: data/excel/{DEFAULT_WORKBOOK.name}"
+        with ui.column().classes("tk-page"):
+            ui.html(logo()).classes("tk-title")
+            components.error_state(cause, "Mappe aus der Abgabe neu kopieren und die Seite neu laden.")
+        return
     with ui.column().classes("tk-page"):
         ui.html(logo()).classes("tk-title")
         components.error_state(
-            "Excel-Mappe nicht gefunden: data/excel/Thema1_Transportkonzept_v11_Beispieldaten.xlsx",
+            f"Excel-Mappe nicht gefunden: data/excel/{DEFAULT_WORKBOOK.name}",
             "Mappe in den Ordner data/excel kopieren und die Seite neu laden (siehe README).",
         )

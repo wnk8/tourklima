@@ -20,7 +20,10 @@ lint:
 reference:
 	uv run python scripts/make_reference.py
 
-.PHONY: run test e2e lint reference routes sensitivity
+.PHONY: run test e2e lint reference routes sensitivity rail
+rail:
+	uv run python scripts/make_rail_network.py
+
 routes:
 	uv run python scripts/make_routes.py
 

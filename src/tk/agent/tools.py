@@ -140,17 +140,18 @@ def _kpis(result: Result) -> dict[str, Any]:
 def parse_shipments(
     ctx: AgentContext, sendungen: list[dict[str, Any]], ersetzen: bool = False
 ) -> dict[str, Any]:
-    if ersetzen:
-        ctx.arbeitsliste = []
     added = []
+    accepted: list[Shipment] = []
     for raw in sendungen:
         values = {k: raw.get(k) for k in FIELDS}
         values = {k: (None if v in ("", None) else v) for k, v in values.items()}
         missing = [k for k in REQUIRED if values.get(k) is None]
         if values.get("ziel") is None and values.get("km") is None:
             missing.append("ziel oder km")
-        ctx.arbeitsliste.append(Shipment(**values))
+        accepted.append(Shipment(**values))
         added.append({"felder": {k: v for k, v in values.items() if v is not None}, "fehlend": missing})
+    # Only a call that is valid as a whole changes the list.
+    ctx.arbeitsliste = accepted if ersetzen else [*ctx.arbeitsliste, *accepted]
     return {"arbeitsliste": len(ctx.arbeitsliste), "uebernommen": added}
 
 
@@ -222,5 +223,6 @@ def call_tool(ctx: AgentContext, name: str, args: dict[str, Any]) -> dict[str, A
     try:
         out: dict[str, Any] = func(ctx, **args)  # type: ignore[operator]
         return out
-    except TypeError as exc:
-        return {"fehler": f"ungültige Argumente: {exc}"}
+    except (TypeError, ValueError, AttributeError) as exc:
+        # The model may send any shape (pydantic errors are ValueErrors); it gets the reason and can correct itself.
+        return {"fehler": f"ungültige Argumente: {str(exc)[:300]}"}

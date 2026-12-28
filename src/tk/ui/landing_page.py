@@ -1,9 +1,9 @@
-"""Startseite nach der taste-skill-Richtung "The quiet instrument" (Blatt in .taste-skill/direction.json).
+"""Startseite, bildschirmfüllend (Anregung: quantum-systems.com).
 
-Aufbau: Kopfzeile mit Logo; Hero mit Zeichen, Titel, einem Satz, einer Aktion und einer frei erfundenen Netz-Animation; die drei
-Szenarien nebeneinander mit kurzem, allgemeinem Fall und Schema; drei Schritte; dunkles Feld mit dem, was der
-Planer prüft und rechnet; ein Satz mit einer Aktion; eine Fußzeile. Die Texte erklären das Vorgehen allgemein, nicht
-anhand der Beispieldaten; die Animation im Hero zeigt ein ausgedachtes Netz, nicht die Daten. Bildnachweise auf /info.
+Aufbau: Kopfzeile auf dem Hero; Hero mit Titel, einem Satz, einer Aktion und der Szene aus ``landing_scene``; ein
+Satz, der beim Scrollen aufleuchtet, mit den drei Szenarien nebeneinander; drei Schritte auf Weiß; eine Aktion für
+eigene Sendungen; Fußzeile. Die Texte erklären das Vorgehen allgemein, nicht anhand der Beispieldaten; die Szene
+zeigt ein ausgedachtes Netz. Ausführliche Erklärungen stehen auf /info.
 """
 
 from __future__ import annotations
@@ -12,47 +12,37 @@ import html
 import json
 from pathlib import Path
 
-from nicegui import run, ui
+from nicegui import ui
 
-from tk.models import Result
-from tk.ui.brand import logo, logo_mark
-from tk.ui.layout import BRAND, end
+from tk.ui import landing_preview, landing_scene
+from tk.ui.icons import icon
+from tk.ui.layout import end, main_area, nav
 from tk.ui.state import Session
-from tk.ui.theme import MAP_LINES, TOKENS, apply_theme
+from tk.ui.theme import apply_theme
+from tk.workbook import MODEL_VERSION
 
 PHOTOS = Path(__file__).resolve().parents[1] / "assets" / "photos"
 
-STANDARDS = ("GLEC Framework", "ISO 14083", "DIN EN 16258", "Excel-Modell v11")
+STANDARDS = ("GLEC Framework", "ISO 14083", "DIN EN 16258", f"Excel-Modell {MODEL_VERSION}")
+
+STATEMENT = "Dieselben Sendungen, drei Pläne."
 
 SCENARIOS = (
-    ("ist", "Einzelversand", "Jede Sendung fährt allein mit dem passenden Lkw. Das ist der Ausgangspunkt, an dem "
-     "sich die beiden Pläne messen.", "Vier Sendungen, vier Fahrten."),
-    ("m2", "Bündelung", "Sendungen vom selben Startort am selben Tag fahren gemeinsam, solange Gewicht, Paletten "
-     "und Umweg in die Grenzen passen.", "Vier Sendungen, eine Tour mit vier Stopps."),
-    ("m3", "Bahn und Bündelung", "Lange Strecken ab einer Mindestdistanz gehen auf die Bahn, wenn Kosten und "
-     "Laufzeit es erlauben. Der Rest wird gebündelt.", "Zwei Sendungen per Bahn, zwei in einer Tour."),
+    ("Einzelversand", "Jede Sendung fährt allein. Das ist der Vergleichswert.", "Sechs Sendungen, sechs Fahrten"),
+    ("Bündelung", "Gleicher Startort, gleicher Tag: eine gemeinsame Tour.", "Sechs Sendungen, eine Tour"),
+    ("Bahn und Bündelung", "Lange Strecken übernimmt die Bahn, wenn Kosten und Laufzeit passen.",
+     "Zwei per Bahn, vier in einer Tour"),
 )  # fmt: skip
-"""Die drei Szenarien: Schlüssel des Schemas, Name, Erklärung, kurzer allgemeiner Fall."""
+"""Die drei Szenarien: Name, Erklärung, kurzer allgemeiner Fall."""
 
 STEPS = (
-    ("Sendungen laden.", "Beispieldaten, eine CSV- oder Excel-Datei, einzelne Zeilen oder ein Satz in eigenen "
-     "Worten. Jede Zeile wird auf Ort, Datum und Gewicht geprüft, bevor gerechnet wird."),
-    ("Regeln setzen.", "Ab welcher Distanz die Bahn geprüft wird, wie viel teurer ein Plan werden darf und wie "
-     "viel länger die Bahn brauchen darf. Jeder Wert startet mit dem Standard aus der Excel-Mappe."),
-    ("Ergebnis vergleichen.", "Einzelversand, Bündelung und Bahn nebeneinander, mit CO₂e, Kosten, Lkw-Kilometern "
-     "und Servicegrad, dazu Karte, Touren und Export zurück in die Excel."),
-)  # fmt: skip
-
-CHECKS = (
-    ("Eingabe prüfen", "Fehlende Orte, unplausible Gewichte oder doppelte Zeilen werden markiert. Fehlerhafte "
-     "Zeilen rechnen nicht mit und werden nie geschätzt."),
-    ("Distanz bestimmen", "Eine eingegebene Entfernung hat Vorrang, dann die Relationstabelle, sonst die Luftlinie "
-     "mal Straßenfaktor."),
-    ("Emissionen rechnen", "CO₂e aus Fahrzeug-Kilometern, Verbrauch je Fahrzeug und Auslastung, zur Kontrolle "
-     "zusätzlich über Tonnenkilometer."),
-    ("Kosten und Service", "Jeder Plan zeigt auch Kosten und Servicegrad, damit weniger CO₂e nicht unbemerkt "
-     "teurer oder langsamer wird."),
-)  # fmt: skip
+    ("Sendungen laden", "Datei hochladen, Zeilen einfügen oder einzeln eingeben. Jede Zeile wird geprüft."),
+    (
+        "Regeln setzen",
+        "Bahn ab welcher Distanz, wie viel Mehrkosten, wie viel Laufzeit. Standards sind gesetzt.",
+    ),
+    ("Ergebnis vergleichen", "CO₂e, Kosten, Lkw-Kilometer und Servicegrad je Plan, dazu Karte und Touren."),
+)
 
 E = html.escape
 
@@ -68,30 +58,27 @@ def credits() -> list[str]:
 
 
 def scheme(kind: str) -> str:
-    """Kleines Schema je Szenario: ein Startort, vier Ziele; Lkw durchgezogen, Bahn gestrichelt."""
-    ist, lkw, bahn = MAP_LINES["ist"][0], MAP_LINES["lkw"][0], MAP_LINES["bahn"][0]
-    hub, dests = (28, 70), [(150, 22), (170, 56), (176, 92), (156, 122)]
+    """Kleines Schema je Szenario: ein Startort, vier Ziele; Lkw durchgezogen, Bahn gestrichelt. Farben im CSS."""
+    hub, dests = (34, 90), [(176, 30), (222, 68), (228, 116), (184, 152)]
     if kind == "ist":
         lines = "".join(
-            f'<path d="M{hub[0]} {hub[1]} Q{(hub[0] + x) / 2} {(hub[1] + y) / 2 - 10} {x} {y}" stroke="{ist}"/>'
+            f'<path class="is-trip" pathLength="1" d="M{hub[0]} {hub[1]} Q{(hub[0] + x) / 2} {(hub[1] + y) / 2 - 16} {x} {y}"/>'
             for x, y in dests
         )
     elif kind == "m2":
-        pts = " ".join(f"{x},{y}" for x, y in [hub, *dests])
-        lines = f'<polyline points="{pts}" stroke="{lkw}" stroke-width="2.5"/>'
+        points = " ".join(f"L{x} {y}" for x, y in dests)
+        lines = f'<path class="is-tour" pathLength="1" d="M{hub[0]} {hub[1]} {points} Z"/>'
     else:
+        dests = [(262, 48), (262, 132), (112, 34), (128, 150)]
         lines = (
-            f'<path d="M{hub[0]} {hub[1]} L222 70" stroke="{bahn}" stroke-width="2.5" stroke-dasharray="7 5"/>'
-            f'<path d="M222 70 L240 38 M222 70 L240 102" stroke="{lkw}" stroke-width="2"/>'
-            f'<circle cx="222" cy="70" r="5" fill="{TOKENS["bg"]}" stroke="{bahn}" stroke-width="2"/>'
-            f'<polyline points="{hub[0]},{hub[1]} 96,30 110,118" stroke="{lkw}" stroke-width="2.5"/>'
+            '<path class="is-rail" d="M34 90 H226"/>'
+            '<path class="is-last" pathLength="1" d="M226 90 L262 48"/><path class="is-last" pathLength="1" d="M226 90 L262 132"/>'
+            '<path class="is-tour" pathLength="1" d="M34 90 L112 34 L128 150 Z"/><circle class="is-stop" cx="226" cy="90" r="6"/>'
         )
-        dests = [(240, 38), (240, 102), (96, 30), (110, 118)]
-    dots = "".join(f'<circle cx="{x}" cy="{y}" r="4" fill="{TOKENS["text"]}"/>' for x, y in dests)
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="4"/>' for x, y in dests)
     return (
-        f'<svg class="lp-scheme" viewBox="0 0 260 144" aria-hidden="true" fill="none" stroke-width="2" '
-        f'stroke-linecap="round">{lines}<circle cx="{hub[0]}" cy="{hub[1]}" r="6" fill="{TOKENS["text"]}"/>'
-        f"{dots}</svg>"
+        f'<svg class="lp-scheme" viewBox="0 0 296 180" aria-hidden="true">{lines}'
+        f'<circle cx="{hub[0]}" cy="{hub[1]}" r="7"/>{dots}</svg>'
     )
 
 
@@ -104,321 +91,342 @@ class LandingPage:
     def build(self) -> None:
         apply_theme()
         ui.add_css(CSS)
-        ui.add_body_html(DEMO)
-        r = self.s.base.result
+        ui.add_body_html(landing_scene.SCRIPT)
+        ui.add_body_html(FLOW)
+        nav("/")
         with ui.element("div").classes("lp"):
-            self._hero(r)
-            ui.html(self._scenarios(), sanitize=False).classes("w-full lp-in tk-inview")
-            ui.html(self._steps(), sanitize=False).classes("w-full lp-in tk-inview")
-            ui.html(self._checks(), sanitize=False).classes("w-full lp-in tk-inview")
-            self._cta()
+            with main_area():
+                self._hero()
+                ui.html(self._scenarios(), sanitize=False).classes("w-full")
+                ui.html(self._preview(), sanitize=False).classes("w-full")
+                ui.html(self._steps(), sanitize=False).classes("w-full")
+                self._cta()
             with ui.element("div").classes("lp-edge"):
                 end(self.s, credits=bool(credits()))
 
     # ---------- Erster Bildschirm ----------
-    def _hero(self, r: Result) -> None:
-        with ui.element("header").classes("lp-rail"):
-            with ui.link(target="/").classes("lp-brand").props(f'aria-label="{BRAND}, Startseite"'):
-                ui.html(logo(28), sanitize=False).classes("contents")
-            with ui.element("nav").classes("lp-links").props('aria-label="Seiten"'):
-                ui.link("Planer", "/rechnen")
-                ui.link("Ergebnis", "/ergebnis")
-                ui.link("So funktioniert's", "/info")
+    def _hero(self) -> None:
         with ui.element("section").classes("lp-frame lp-hero"):
-            with ui.element("div").classes("lp-hero-text tk-reveal"):
-                ui.html(logo_mark(56), sanitize=False).classes("lp-hero-mark")
-                with ui.element("h1").classes("lp-h1"):
-                    ui.label("Transportplanung, die Fahrten bündelt.")
-                ui.label(
-                    "Sendungen bündeln, lange Strecken auf die Bahn prüfen und CO₂e, Kosten und Servicegrad "
-                    "der Pläne vergleichen."
-                ).classes("lp-lead")
+            ui.html(landing_scene.markup(), sanitize=False).classes("lp-scene-box")
+            with ui.element("div").classes("lp-hero-text"):
+                ui.html(
+                    '<span class="lp-line"><span>Gleiche Fracht.</span></span> '
+                    '<span class="lp-line"><span>Weniger Fahrten.</span></span>',
+                    tag="h1",
+                    sanitize=False,
+                ).classes("lp-h1")
+                ui.html(
+                    'Sendungen bündeln, lange Strecken auf die Bahn legen und CO<span class="tk-sub2">2</span>e, '
+                    "Kosten und Servicegrad vergleichen.",
+                    tag="p",
+                    sanitize=False,
+                ).classes("lp-lead tk-reveal").style("--delay:350ms")
                 self.sample_btn = (
                     ui.button("Jetzt testen", on_click=self.start_sample)
-                    .props("unelevated no-caps color=primary")
-                    .classes("lp-action tk-cta")
+                    .props("unelevated no-caps color=white text-color=ink")
+                    .classes("lp-action is-plain tk-cta tk-reveal")
+                    .style("--delay:480ms")
                 )
-            colours = {"trip": MAP_LINES["ist"][0], "tour": MAP_LINES["lkw"][0], "rail": MAP_LINES["bahn"][0],
-                       "dot": TOKENS["canvas"], "hub": TOKENS["text"], "ground": TOKENS["bg"]}  # fmt: skip
             ui.html(
-                f'<div class="lp-demo" role="img" aria-label="Animation: einzelne Fahrten werden zu Touren und '
-                f"Bahnstrecken gebündelt\" data-colours='{json.dumps(colours)}'></div>",
+                '<button type="button" class="lp-pause" aria-label="Animation anhalten">'
+                f"{icon('pause', 'md')}{icon('play', 'md')}</button>",
                 sanitize=False,
-            ).classes("lp-demo-box tk-reveal").style("--delay:120ms")
+            ).classes("lp-pause-box")
 
-    # ---------- Die drei Szenarien nebeneinander ----------
+    # ---------- Die drei Szenarien: eine Karte, die sich beim Scrollen umbaut ----------
     @staticmethod
     def _scenarios() -> str:
-        cols = "".join(
-            f'<li class="lp-scen">{scheme(key)}<h3 class="lp-scen-h">{E(name)}</h3><p>{E(text)}</p>'
-            f'<p class="lp-scen-ex">{E(example)}</p></li>'
-            for key, name, text, example in SCENARIOS
+        words = " ".join(f"<span>{E(word)}</span>" for word in STATEMENT.split())
+        items = "".join(
+            f'<li class="lp-plan"><h3 class="lp-h3">{E(name)}</h3><div class="lp-plan-more"><div><p>{E(text)}</p>'
+            f'<p class="lp-plan-ex">{E(example)}</p></div></div></li>'
+            for name, text, example in SCENARIOS
         )
         return (
-            '<section class="lp-frame lp-change" aria-labelledby="lp-change-h">'
-            '<h2 id="lp-change-h" class="lp-h2">Was sich ändert</h2>'
-            '<p class="lp-intro-text">Der Planer rechnet für dieselben Sendungen drei Szenarien und zeigt für jedes '
-            "CO₂e, Kosten, Lkw-Kilometer und Servicegrad. So wird sichtbar, was Bündeln und Bahn wirklich bringen.</p>"
-            f'<ol class="lp-scens">{cols}</ol></section>'
+            '<section class="lp-story" aria-labelledby="lp-plans-h"><div class="lp-frame lp-stage"><div class="lp-story-text">'
+            f'<h2 id="lp-plans-h" class="lp-h2 lp-say">{words}</h2><ol class="lp-plans">{items}</ol></div>'
+            '<canvas class="lp-morph" role="img" aria-label="Karte: Sechs Einzelfahrten werden zu einer Tour, '
+            'danach übernimmt die Bahn die beiden langen Strecken"></canvas></div></section>'
+        )
+
+    # ---------- Vorschau des Dashboards ----------
+    def _preview(self) -> str:
+        return (
+            '<section class="lp-frame lp-show" aria-labelledby="lp-show-h"><h2 id="lp-show-h" class="lp-h2">Das Ergebnis auf einen Blick</h2>'
+            f'<div class="lp-tilt">{landing_preview.markup(self.s.base.result)}</div></section>'
         )
 
     # ---------- Drei Schritte ----------
     @staticmethod
     def _steps() -> str:
         items = "".join(
-            f'<li class="lp-step"><span class="lp-step-no" aria-hidden="true">{n}</span>'
-            f'<div><h3 class="lp-step-h">{E(h)}</h3><p>{E(t)}</p></div></li>'
+            f'<li class="lp-step"><span class="lp-step-no" aria-hidden="true">{n}</span><h3 class="lp-h3">{E(h)}</h3><p>{E(t)}</p></li>'
             for n, (h, t) in enumerate(STEPS, start=1)
         )
         return (
-            '<section class="lp-frame lp-how" aria-labelledby="lp-how-h">'
-            '<h2 id="lp-how-h" class="lp-h2 lp-underline">So entsteht der Plan</h2>'
-            f'<ol class="lp-steps">{items}</ol></section>'
+            '<section class="lp-frame lp-how" aria-labelledby="lp-how-h"><h2 id="lp-how-h" class="lp-h2">So entsteht der Plan</h2>'
+            f'<ol class="lp-steps">{items}</ol><p class="lp-standards">Gerechnet nach {E(", ".join(STANDARDS))}. '
+            '<a href="/info?tab=pruefungen">Prüfungen ansehen</a></p></section>'
         )
 
-    # ---------- Was im Hintergrund passiert ----------
-    @staticmethod
-    def _checks() -> str:
-        items = "".join(
-            f'<li class="lp-item"><h3 class="lp-cap-name">{E(h)}</h3><p class="lp-cap-text">{E(t)}</p></li>'
-            for h, t in CHECKS
-        )
-        names = " · ".join(E(n) for n in STANDARDS)
-        return (
-            '<section class="lp-dark" aria-labelledby="lp-check-h"><div class="lp-frame">'
-            '<h2 id="lp-check-h" class="lp-h2">Was der Planer prüft und rechnet</h2>'
-            f'<ul class="lp-list">{items}</ul>'
-            f'<p class="lp-standards">Gerechnet nach {names}. '
-            '<a href="/info?tab=pruefungen">Prüfungen gegen die Excel-Mappe ansehen</a></p></div></section>'
-        )
-
+    # ---------- Eigene Sendungen ----------
     def _cta(self) -> None:
         with (
-            ui.element("section")
-            .classes("lp-frame lp-cta lp-in tk-inview")
-            .props('aria-labelledby="lp-cta-h"')
+            ui.element("section").classes("lp-frame lp-cta").props('aria-labelledby="lp-cta-h"'),
+            ui.element("div").classes("lp-cta-box tk-inview"),
         ):
-            with ui.element("div").classes("lp-cta-text"):
-                ui.label("Mit eigenen Sendungen").classes("lp-h2").props(
-                    'id="lp-cta-h" role="heading" aria-level="2"'
+            with ui.element("div"):
+                ui.html("Mit eigenen Sendungen", tag="h2", sanitize=False).classes("lp-h2").props(
+                    'id="lp-cta-h"'
                 )
-                ui.label("Einfügen oder hochladen, der Planer vergleicht alle drei Szenarien.").classes(
+                ui.label("Hochladen oder einfügen. Der Planer rechnet alle drei Pläne.").classes(
                     "lp-cta-line"
                 )
-                ui.button(
-                    "Eigene Sendungen planen", on_click=lambda: ui.navigate.to("/rechnen?schritt=1")
-                ).props("outline no-caps color=dark").classes("tk-cta")
-            bars = "".join(
-                f'<div class="lp-bar" style="--w:{w}%;--d:{d}ms"><span>{E(name)}</span><em><i></i></em></div>'
-                for name, w, d in (
-                    ("Einzelversand", 100, 0),
-                    ("Bündelung", 74, 160),
-                    ("Bahn und Bündelung", 46, 320),
-                )
-            )
-            ui.html(
-                '<div class="lp-upload" aria-hidden="true"><div class="lp-file"><b></b>sendungen.xlsx</div>'
-                f'<div class="lp-drop"><p class="lp-drop-h">Drei Pläne im Vergleich</p>{bars}</div></div>',
-                sanitize=False,
-            ).classes("lp-upload-box")
+            ui.button(
+                "Eigene Sendungen planen", color=None,
+                on_click=lambda: ui.navigate.to("/rechnen?quelle=datei"),
+            ).props("unelevated no-caps text-color=ink").classes("lp-action is-plain tk-cta")  # fmt: skip
 
     # ---------- Aktionen ----------
     async def start_sample(self) -> None:
-        """Beispieldaten in die Sitzung laden, rechnen und das Ergebnis mit der Karte öffnen."""
-        self.sample_btn.classes(add="is-loading").props("aria-busy=true")
-        self.s.shipments = list(self.s.base.shipments)
-        await run.io_bound(self.s.recalculate)
-        ui.navigate.to("/ergebnis?tab=karte")
+        """Planer öffnen. Eigene Sendungen bleiben erhalten, nur ohne eigene Liste kommen die Beispieldaten."""
+        if self.s.result is None or self.s.result.n_valid == 0:
+            self.sample_btn.classes(add="is-loading").props("aria-busy=true")
+            self.s.replace_shipments(list(self.s.base.shipments))
+            await self.s.refresh()
+        ui.navigate.to("/rechnen")
 
 
 CSS = """
-/* Landing (taste-skill: quiet instrument). Tokens only; type on five steps 14 / 18 / 24 / 32 / display. */
-.lp { --m: max(24px, calc((100vw - 1120px) / 2)); position: relative; width: 100%; color: var(--text);
-  font-size: 18px; line-height: 1.5; }
-.lp-frame { width: 100%; box-sizing: border-box; padding-left: var(--m); padding-right: var(--m); }
-.lp-h2 { font-family: var(--font-display); font-weight: 500; font-size: 32px; letter-spacing: -0.01em; line-height: 1.2;
-  margin: 0 0 24px; }
+.lp { --m: max(var(--gutter), calc((100vw - var(--page-max)) / 2 + var(--gutter))); position: relative; width: 100%; color: var(--text);
+  font-size: var(--text-lg); line-height: 1.55; }
+.lp-frame { position: relative; width: 100%; box-sizing: border-box; padding-left: var(--m); padding-right: var(--m); }
 .lp p { margin: 0; text-wrap: pretty; }
+.lp-h2 { margin: 0; font-weight: 500; font-size: clamp(26px, 2.7vw, 48px); line-height: 1.14; letter-spacing: -0.03em; }
+.lp-h3 { margin: 0; font-weight: 600; font-size: clamp(17px, 1.25vw, 22px); line-height: 1.3; letter-spacing: -0.015em; }
 
-/* Header: logo and three links; the one action sits in the hero. */
-.lp-rail { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between;
-  gap: 32px; height: 64px; padding: 0 24px; box-sizing: border-box; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
-.lp-brand { color: var(--text); text-decoration: none; }
-.lp-links { display: flex; gap: 28px; font-size: 18px; }
-.lp-links a { color: var(--text); text-decoration: none; }
-.lp-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Header: lies on the scene, turns solid once the page moves. */
+.tk-nav { background: transparent; }
+.tk-nav.is-scrolled { background: var(--ground); }
 
-/* Hero: logo mark, title, one sentence, one action; an example map beside it. */
-.lp-hero { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 6%; align-items: center;
-  min-height: calc(100svh - 64px); padding-top: 48px; padding-bottom: 48px; box-sizing: border-box; }
-.lp-hero-text { display: flex; flex-direction: column; align-items: flex-start; }
-.lp-hero-mark { color: var(--text); margin-bottom: 32px; }
-.lp-h1 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: clamp(40px, 4.6vw, 64px);
-  line-height: 1.05; letter-spacing: -0.02em; max-width: 14ch; }
-.lp-lead { font-size: 24px; line-height: 1.35; margin-top: 32px; max-width: 32ch; }
-.lp-action.q-btn { margin-top: 40px; min-height: 48px; padding: 6px 22px; font-size: 18px; }
-.lp-demo-box { min-width: 0; }
-.lp-demo { width: 100%; aspect-ratio: 5 / 6; max-height: 72svh; }
-.lp-demo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Hero: the whole first screen. */
+.lp-hero { min-height: 100svh; margin-top: calc(-1 * var(--nav-h)); display: grid; align-items: center; overflow: hidden;
+  padding-top: var(--nav-h); padding-bottom: 32px; }
+.lp-scene-box, .lp-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lp-hero-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+.lp-hero-text > * { pointer-events: auto; }
+.lp-h1 { margin: 0; font-weight: 500; font-size: clamp(38px, 5.2vw, 104px); line-height: 1.04; letter-spacing: -0.04em; }
+.lp-line { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+.lp-line > span { display: block; animation: lp-up 1100ms var(--ease-out) both; }
+.lp-line:nth-child(2) > span { animation-delay: 130ms; }
+@keyframes lp-up { from { transform: translateY(110%); } to { transform: none; } }
+.lp-lead { max-width: 34ch; margin-top: 28px !important; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.5; color: var(--text-soft); }
+.lp-action.q-btn { margin-top: 40px; min-height: 56px; padding: 8px 28px; border-radius: 4px; font-size: var(--text-lg); font-weight: 600; letter-spacing: 0; }
+.lp-action.is-plain.q-btn { background: var(--text) !important; color: var(--ground) !important; }
+.lp-action.is-plain.q-btn .q-focus-helper { background: transparent !important; }
+.lp-action.is-plain.q-btn:hover { background: var(--text-soft) !important; }
+.lp-pause-box { position: absolute; right: var(--m); bottom: 24px; }
+.lp-pause { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px;
+  background: transparent; color: var(--text); cursor: pointer; transition: background-color var(--motion-fast); }
+.lp-pause:hover { background: var(--line); }
+.lp-pause > :nth-child(2), .lp-pause.is-paused > :nth-child(1) { display: none; }
+.lp-pause.is-paused > :nth-child(2) { display: block; }
 
-/* What changes: one sentence, then the three scenarios side by side, each with a small scheme. */
-.lp-change { padding-top: 120px; }
-.lp-intro-text { max-width: 60ch; margin-bottom: 56px !important; }
-.lp-scens { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
-.lp-scen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.lp-scheme { width: 100%; height: auto; padding: 16px; box-sizing: border-box; background: var(--surface);
-  border-radius: 10px; margin-bottom: 12px; }
-.lp-scen-h { font-size: 24px; font-weight: 500; margin: 0; letter-spacing: -0.01em; }
-.lp-scen-ex { font-weight: 500; }
+/* Story: the stage stays while the page scrolls; the map rebuilds itself from trips to a tour to rail (FLOW). */
+.lp-story { position: relative; height: 330vh; font-size: var(--text-base); }
+.lp-stage { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4vw; align-items: center; overflow: hidden; padding-top: var(--nav-h); }
+.lp-say span { color: var(--line-strong); transition: color 500ms ease-out; }
+.lp-say span.is-lit { color: var(--text); }
+.lp-morph { width: 100%; height: calc(100svh - var(--nav-h) - 32px); display: block; }
+.lp-plans { --p: 0; position: relative; list-style: none; margin: clamp(28px, 5vh, 56px) 0 0; padding: 0 0 0 26px; }
+.lp-plans::before, .lp-plans::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.lp-plans::after { background: var(--text); transform-origin: top; transform: scaleY(var(--p)); }
+.lp-plan { padding: 14px 0; color: var(--muted); transition: color 400ms ease-out; }
+.lp-plan.is-on { color: var(--text); }
+.lp-plan-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 600ms var(--ease-out), opacity 400ms ease-out; }
+.lp-plan-more > div { overflow: hidden; }
+.lp-plan.is-on .lp-plan-more { grid-template-rows: 1fr; opacity: 1; }
+.lp-plan p { padding-top: 8px; max-width: 38ch; color: var(--text-soft); }
+.lp .lp-plan-ex { color: var(--text); font-weight: 600; }
 
-/* How it works: three statements in order. */
-.lp-how { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); column-gap: 8%; padding-top: 140px;
-  padding-bottom: 140px; }
-.lp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 40px; }
-.lp-step { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; }
-.lp-step-no { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; color: var(--text);
-  font-variant-numeric: tabular-nums; }
-.lp-step-h { font-size: 24px; font-weight: 500; margin: 0 0 8px; letter-spacing: -0.01em; }
-.lp-underline { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 4px;
-  text-underline-offset: 10px; align-self: start; }
-.lp-step p { max-width: 52ch; }
+/* Preview: the window rises out of the page and turns flat while it scrolls in. */
+.lp-show { padding-top: clamp(40px, 5vw, 88px); padding-bottom: clamp(56px, 6vw, 112px); }
+.lp-tilt { --p: 1; perspective: 1500px; margin: clamp(28px, 3vw, 52px) 0 0; }
+.lp-win { container-type: inline-size; padding: clamp(14px, 1.5vw, 24px); border-radius: 6px; background: var(--ground); border: 1px solid var(--line); font-size: var(--text-sm);
+  transform-origin: 50% 0; transform: translateY(calc((1 - var(--p)) * 90px)) rotateX(calc((1 - var(--p)) * 26deg)) scale(calc(0.86 + 0.14 * var(--p))); opacity: calc(0.25 + 0.75 * var(--p)); }
+.lw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.lw-head strong { font-size: clamp(17px, 1.3vw, 21px); font-weight: 500; }
+.lw-basis { color: var(--muted); }
+.lw-plans { margin-left: auto; display: flex; gap: 4px; padding: 4px; border-radius: 6px; background: var(--bg); }
+.lw-plans button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 4px; background: none; color: var(--text-soft); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.lw-plans button:hover { background: var(--surface); }
+.lw-plans button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
+.lw-plans button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.lw-card { padding: 14px 18px; background: var(--bg); border-radius: 6px; min-width: 0; }
+.lw-card h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; line-height: 1.4; }
+.lw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.lw-tile { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; }
+.lw-tile span { grid-column: 1 / -1; color: var(--text-soft); }
+.lw-tile b { font-size: clamp(18px, 1.5vw, 25px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lw-tile em { font-style: normal; font-weight: 600; white-space: nowrap; }
+.lw-tile em.is-quiet { font-weight: 400; color: var(--muted); }
+.lw-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+.lw-side { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-width: 0; }
+.lw-map { position: relative; } .lw-map h3 { position: absolute; }
+.lw-map svg { display: block; width: 100%; height: clamp(300px, 29vw, 480px); }
+@container (max-width: 520px) { .lw-map { overflow: hidden; } .lw-map svg { width: 527px; height: 340px; margin: 22px 0 0 calc(50% - 263px); } }
+.lw-land { fill: none; stroke: var(--line-strong); stroke-width: 1; opacity: 0.7; }
+.lw-lines { fill: none; stroke-linejoin: round; }
+.lw-lines path { stroke: var(--text); stroke-width: 0; opacity: 0; transition: stroke-width 900ms var(--ease-out), opacity 700ms ease-out; }
+.lw-lines .is-rail { stroke: var(--info); stroke-dasharray: 7 5; }
+.lw-dots circle { fill: var(--text); stroke: var(--bg); stroke-width: 1.5; }
+.lw-dots text { fill: var(--text-soft); font: 500 var(--text-xs) var(--font-body); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.lw-bars { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.lw-bars li { display: grid; grid-template-columns: 1fr auto; gap: 6px; color: var(--text-soft); }
+.lw-bars i { grid-column: 1 / -1; height: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.lw-bars i::before { content: ""; display: block; width: var(--w); height: 100%; background: var(--line-strong); transition: background-color 500ms; }
+.lw-bars li.is-on { color: var(--text); } .lw-bars li.is-on i::before { background: var(--text); }
+.lw-months { display: flex; flex-direction: column; } .lw-months svg { flex: 1; width: 100%; min-height: 90px; margin-top: 14px; overflow: visible; }
+.lw-months svg * { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.lw-grid { stroke: var(--line); } .lw-ist { stroke: var(--line-strong); stroke-width: 2; } .lw-now { stroke: var(--text); stroke-width: 2.5; }
 
-/* What the planner checks: dark field, four statements in two columns. */
-.lp-dark { background: var(--text); color: var(--bg); padding: 120px 0; }
-.lp-dark .lp-h2 { color: var(--bg); margin-bottom: 56px; }
-.lp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 8%; }
-.lp-cap-name { font-size: 24px; font-weight: 500; margin: 0 0 8px; }
-.lp-cap-text { color: var(--canvas); max-width: 44ch; }
-.lp-standards { margin-top: 64px !important; color: var(--canvas); }
-.lp-standards a { color: var(--bg); text-underline-offset: 3px; }
+/* Three steps: one line runs through them with the scroll. */
+.lp-how { padding-top: clamp(40px, 4vw, 72px); padding-bottom: clamp(48px, 5vw, 96px); font-size: var(--text-base); }
+.lp-steps { --p: 0; position: relative; list-style: none; margin: clamp(28px, 3vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.lp-steps::before, .lp-steps::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--line); }
+.lp-steps::after { background: var(--text); transform-origin: left; transform: scaleX(var(--p)); }
+.lp-step { padding-top: 24px; opacity: 0.35; transform: translateY(14px); transition: opacity 600ms ease-out, transform 700ms var(--ease-out); }
+.lp-step.is-on { opacity: 1; transform: none; }
+.lp-step p { margin-top: 8px; max-width: 38ch; color: var(--text-soft); }
+.lp-step-no { display: block; margin-bottom: 14px; font-size: clamp(30px, 2.6vw, 44px); line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
+.lp .lp-standards { margin-top: clamp(28px, 3vw, 48px); font-size: var(--text-sm); color: var(--muted); }
+.lp-standards a { color: var(--text); font-weight: 600; text-underline-offset: 4px; }
 
-/* CTA: a sentence and one action, beside the clip. */
-.lp-cta { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 8%; align-items: center; padding-top: 16vh; }
-.lp-cta > * { min-width: 0; }
-.lp-cta-text { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; max-width: 34ch; }
-.lp-cta-text .lp-h2 { margin: 0; }
-.lp-cta-line { font-size: 18px; line-height: 1.5; }
-.lp-upload-box { width: 100%; }
-.lp-upload { position: relative; padding: 72px 40px 40px; box-sizing: border-box; }
-.lp-file { position: absolute; top: 0; left: 50%; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px;
-  font-size: 14px; color: var(--text); background: var(--bg); border-radius: 8px; box-shadow: 0 8px 24px rgba(31, 43, 77, 0.14);
-  transform: translateX(-50%); animation: lp-file 6s cubic-bezier(.2, 0, 0, 1) infinite; }
-.lp-file b { width: 14px; height: 18px; border-radius: 2px; background: var(--text); }
-.lp-drop { display: grid; gap: 18px; padding: 32px; background: var(--surface); border-radius: 10px; }
-.lp-drop-h { font-size: 18px; font-weight: 500; }
-.lp-bar { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 16px; font-size: 14px; }
-.lp-bar em { display: block; height: 14px; border-radius: 7px; background: var(--line); }
-.lp-bar i { display: block; height: 100%; border-radius: 7px; background: var(--text); transform-origin: left;
-  width: var(--w); animation: lp-bar 6s cubic-bezier(.2, 0, 0, 1) infinite; animation-delay: var(--d); }
-.lp-bar:nth-child(3) i { background: var(--info); }
-.lp-bar:nth-child(4) i { background: var(--brand); }
-@keyframes lp-file { 0% { opacity: 0; transform: translate(-50%, -24px); } 8%, 18% { opacity: 1; transform: translate(-50%, 0); }
-  26% { opacity: 0; transform: translate(-50%, 36px) scale(0.9); } 100% { opacity: 0; transform: translate(-50%, 36px); } }
-@keyframes lp-bar { 0%, 22% { transform: scaleX(0); } 40%, 94% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
-.lp-edge { width: 100%; box-sizing: border-box; padding: 0 24px; }
-.lp .tk-foot { padding-top: 14vh; }
+/* Own shipments: one sentence, one action. */
+.lp-cta { padding-top: 0; padding-bottom: clamp(56px, 6vw, 112px); font-size: var(--text-base); }
+.lp-cta-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: clamp(24px, 3vw, 56px); background: var(--bg); border-radius: 6px; }
+.lp-cta-line { margin-top: 10px; color: var(--text-soft); }
+.lp-cta .lp-action.q-btn { margin-top: 0; min-height: 52px; font-size: var(--text-base); }
+.lp-edge { width: 100%; box-sizing: border-box; padding: 0 var(--m) var(--tabbar-h); }
 
-/* Entrances: each section rises in once; its items follow 40 ms apart (300 ms, ease-out). */
-.tk-js .lp-in :is(.lp-scen, .lp-step, .lp-item) { transition: opacity 300ms ease-out, transform 300ms ease-out; }
-.tk-js .lp-in:not(.is-in) :is(.lp-scen, .lp-step, .lp-item) { opacity: 0; transform: translateY(12px); }
-:is(.lp-scen, .lp-step, .lp-item):nth-child(2) { transition-delay: 40ms; }
-:is(.lp-scen, .lp-step, .lp-item):nth-child(3) { transition-delay: 80ms; }
-.lp-item:nth-child(4) { transition-delay: 120ms; }
+/* Entrances: longer and softer than in the planner, 110 ms apart. */
+.tk-js .lp .tk-inview { transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out); transition-delay: var(--delay, 0ms); }
+.tk-js .lp .tk-inview:not(.is-in) { transform: translateY(40px); }
 
-@media (max-width: 1100px) {
-  .lp-hero { grid-template-columns: 1fr; min-height: 0; gap: 48px; }
-  .lp-scens { grid-template-columns: 1fr; gap: 40px; }
-  .lp-scen { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 24px; row-gap: 8px; }
-  .lp-scheme { grid-row: 1 / span 3; margin: 0; }
-  .lp-how { grid-template-columns: 1fr; padding-top: 96px; padding-bottom: 96px; }
-  .lp-cta { grid-template-columns: 1fr; }
-  .lp-cta-text { max-width: none; }
+@media (max-width: 1000px) {
+  .lp-hero { align-items: start; }
+  .lp-hero-text { padding-top: clamp(40px, 9svh, 120px); }
+  .lp-h1 { font-size: clamp(34px, 9.6vw, 88px); }
+  .lp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; align-items: start; padding-top: calc(var(--nav-h) + 20px); padding-bottom: calc(var(--tabbar-h) + 12px); }
+  .lp-morph { height: 100%; min-height: 0; }
+  .lp-plans { margin-top: 18px; } .lp-plan { padding: 6px 0; }
+  .lp-steps { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-left: 24px; }
+  .lp-steps::before, .lp-steps::after { right: auto; bottom: 0; width: 2px; height: auto; }
+  .lp-steps::after { transform-origin: top; transform: scaleY(var(--p)); }
+  .lp-step { padding-top: 0; }
+  .lw-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .lw-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .lw-tile { grid-template-columns: 1fr; }
 }
 @media (max-width: 699px) {
-  .lp { --m: 20px; }
-  .lp-rail, .lp-edge { padding-left: 20px; padding-right: 20px; }
-  .lp-links { gap: 16px; font-size: 14px; }
-  .lp-brand .tk-logo-word { display: none; }
-  .lp-hero-mark svg { width: 40px; height: 40px; }
-  .lp-lead { font-size: 18px; }
-  .lp-scen { display: flex; }
-  .lp-bar { grid-template-columns: 1fr; gap: 6px; }
-  .lp-upload { padding: 64px 0 0; }
-  .lp-step { grid-template-columns: 52px minmax(0, 1fr); }
-  .lp-step-no { font-size: 44px; }
-  .lp-list { grid-template-columns: 1fr; gap: 32px; }
-  .lp-dark { padding: 72px 0; }
-  .lp .tk-foot { grid-template-columns: 1fr; gap: 12px; }
-  .lp .tk-foot-links { justify-content: flex-start; gap: 8px 20px; }
-  .lp .tk-foot-end { justify-self: start; text-align: left; }
+  .lp { font-size: var(--text-base); }
+  .lp-hero { min-height: calc(100svh - var(--tabbar-h)); }
+  .lp-hero-text { padding-top: 32px; }
+  .lp-lead { margin-top: 18px !important; }
+  .lp-action.q-btn { width: 100%; margin-top: 24px; }
+  .lp-pause-box { bottom: 28px; }
+  .lw-plans { margin: 0; width: 100%; box-sizing: border-box; flex-direction: column; } .lw-plans button { min-height: 44px; text-align: left; }
+  .lw-card { padding: 12px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lp-file { animation: none; opacity: 1; }
-  .lp-bar i { animation: none; transform: none; }
+  .tk-js .lp .tk-inview:not(.is-in) { opacity: 1; transform: none; }
+  .lp-story { height: auto; } .lp-stage { position: relative; }
+  .lp-pause-box { display: none; }
 }
 """
 
-DEMO = """<script>
-// Hero demo: a made-up network, not the sample data. Each loop single trips shoot out from a few depots, then fold
-// into bundled tours (solid) and rail legs (dashed) with packets riding along; the next loop draws a new network.
+FLOW = """<script>
+// Scroll flow of the start page: one loop eases the scroll position and hands every scene its progress from 0 to 1.
 (() => {
-  const NS = 'http://www.w3.org/2000/svg', W = 500, H = 600;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rnd = (a, b) => a + Math.random() * (b - a), pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (parent) parent.appendChild(n); return n; };
-  const curve = (a, b, bend) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1];
-    return `M${a[0]} ${a[1]} Q${mx - dy * bend} ${my + dx * bend} ${b[0]} ${b[1]}`; };
-  const draw = (path, delay, dur) => { const len = path.getTotalLength();
-    path.style.strokeDasharray = path.dataset.dash || `${len} ${len}`;
-    if (path.dataset.dash) { path.style.opacity = 0; return path.animate([{opacity: 0}, {opacity: 1}], {duration: dur, delay, fill: 'forwards', easing: 'ease-out'}); }
-    return path.animate([{strokeDashoffset: len}, {strokeDashoffset: 0}], {duration: dur, delay, fill: 'both', easing: 'cubic-bezier(.2,0,0,1)'}); };
-  const ride = (svg, path, colour, delay, dur, r) => { const len = path.getTotalLength(), dot = el('circle', {r, fill: colour, opacity: 0}, svg);
-    const frames = []; for (let i = 0; i <= 24; i++) { const p = path.getPointAtLength(len * i / 24); frames.push({transform: `translate(${p.x}px, ${p.y}px)`, opacity: i === 0 || i === 24 ? 0 : 1}); }
-    dot.animate(frames, {duration: dur, delay, iterations: Infinity, easing: 'linear'}); };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), soft = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
+  const mix = (a, b, t) => a + (b - a) * t, mixP = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 
-  function cycle(box, c) {
-    box.innerHTML = '';
-    const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true'}, box);
-    // quiet dot field
-    for (let x = 20; x < W; x += 32) for (let y = 20; y < H; y += 32) el('circle', {cx: x, cy: y, r: 1.6, fill: c.dot}, svg);
-    const hubs = Array.from({length: pick([2, 3, 3])}, () => [rnd(110, 260), rnd(330, 480)]);
-    const far = Array.from({length: pick([2, 3])}, () => [rnd(260, 470), rnd(40, 170)]);
-    const near = Array.from({length: pick([7, 8, 9, 10])}, () => [rnd(40, 470), rnd(150, 560)]);
-    const g = el('g', {fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, svg);
-    // phase 1: every shipment its own trip
-    const home = (d) => hubs.reduce((b, h) => (Math.hypot(h[0] - d[0], h[1] - d[1]) < Math.hypot(b[0] - d[0], b[1] - d[1]) ? h : b));
-    const trips = [...near, ...far].map((d) => el('path', {d: curve(home(d), d, rnd(-0.25, 0.25)), stroke: c.trip, 'stroke-width': 1.4, opacity: 0.85}, g));
-    trips.forEach((t, i) => draw(t, 200 + i * 70, 700));
-    if (!reduce) trips.forEach((t, i) => ride(svg, t, c.trip, 300 + i * 70, 1500, 2.6));
-    // phase 2: trips fade, tours and rail appear
-    const t2 = reduce ? 0 : 2800;
-    const plan = el('g', {fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, svg);
-    // each depot runs one loop through its own stops in angular order, so tours never cross themselves
-    const tours = hubs.map((h) => { const angle = (s) => Math.atan2(s[1] - h[1], s[0] - h[0]);
-      const stops = near.filter((d) => home(d) === h).sort((a, b) => angle(a) - angle(b));
-      if (!stops.length) return null;
-      let d = `M${h[0]} ${h[1]}`, prev = h; [...stops, h].forEach((s) => { d += curve(prev, s, 0.1).replace(/^M[^Q]+/, ''); prev = s; });
-      return el('path', {d, stroke: c.tour, 'stroke-width': 3}, plan); }).filter(Boolean);
-    const rails = far.map((f) => el('path', {d: curve(home(f), f, rnd(-0.18, 0.18)), stroke: c.rail, 'stroke-width': 3, 'data-dash': '9 7'}, plan));
-    if (!reduce) trips.forEach((t) => t.animate([{opacity: 0.85}, {opacity: 0.12}], {duration: 700, delay: t2, fill: 'forwards'}));
-    else trips.forEach((t) => (t.style.opacity = 0.12));
-    tours.forEach((t, i) => draw(t, t2 + 200 + i * 160, reduce ? 0 : 1100));
-    rails.forEach((t, i) => draw(t, t2 + 500 + i * 160, reduce ? 0 : 900));
-    if (!reduce) { tours.forEach((t, i) => ride(svg, t, c.tour, t2 + 1300 + i * 300, 2600, 4.5));
-      rails.forEach((t, i) => ride(svg, t, c.rail, t2 + 1500 + i * 250, 2000, 4.5)); }
-    // depots and stops on top, depots pulse once per loop
-    [...near, ...far].forEach((d) => el('circle', {cx: d[0], cy: d[1], r: 3.5, fill: c.hub}, svg));
-    hubs.forEach((h) => { el('circle', {cx: h[0], cy: h[1], r: 7, fill: c.hub}, svg);
-      if (!reduce) el('circle', {cx: h[0], cy: h[1], r: 7, fill: 'none', stroke: c.hub, 'stroke-width': 1.5}, svg)
-        .animate([{r: 7, opacity: 0.6}, {r: 26, opacity: 0}], {duration: 1600, delay: t2, iterations: 2, easing: 'ease-out'}); });
-    if (!reduce) setTimeout(() => {
-      svg.animate([{opacity: 1}, {opacity: 0}], {duration: 600, fill: 'forwards'}).onfinish = () => { if (!document.hidden) cycle(box, c); else document.addEventListener('visibilitychange', () => cycle(box, c), {once: true}); };
-    }, 9000);
-    if (!reduce) svg.animate([{opacity: 0}, {opacity: 1}], {duration: 400});
+  // ----- story: six made-up shipments from one depot -----
+  const hub = [-130, -235], n0 = [-232, -30], n1 = [-190, 95], f0 = [-15, 262], f1 = [212, 150], n2 = [118, -60], n3 = [92, -335], term = [45, 150];
+  const legs = [[n0, hub, hub, hub], [n1, hub, n0, n0], [f0, hub, n1, term], [f1, hub, f0, term], [n2, hub, f1, n1], [n3, hub, n2, n2], [hub, n3, n3, n3]];
+  function story(section) {
+    const canvas = section.querySelector('.lp-morph'), g = canvas.getContext('2d'), list = section.querySelector('.lp-plans'), items = [...section.querySelectorAll('.lp-plan')];
+    const {colours: c, de} = JSON.parse(document.querySelector('.lp-scene').dataset.scene);
+    let W = 0, H = 0;
+    const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; canvas.width = W * d; canvas.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); };
+    size();
+    return { el: section, resize: size, draw(top) {
+      const run = section.offsetHeight - innerHeight, p = still ? 1 : clamp(-top / Math.max(run, 1)), enter = still ? 1 : soft(1 - top / innerHeight * 1.15);
+      const t = soft((p - 0.18) / 0.24) + soft((p - 0.56) / 0.26), on = p < 0.3 ? 0 : p < 0.69 ? 1 : 2;
+      items.forEach((it, i) => it.classList.toggle('is-on', still || i === on)); list.style.setProperty('--p', still ? 1 : p);
+      if (W < 10) return;
+      const s = Math.min(W / 760, H / 960), cx = W / 2, cy = H / 2, at = ([x, y]) => [cx + x * s * 1.0, cy - (y + 0) * s];
+      g.clearRect(0, 0, W, H); g.fillStyle = c.dot; g.globalAlpha = 0.34 * enter;
+      for (let i = 0; i < de.length; i += 2) { const [x, y] = at([de[i], de[i + 1]]); g.beginPath(); g.arc(x, y, 2.3 * s + 0.35, 0, 7); g.fill(); }
+      const from = (l) => t <= 1 ? mixP(l[1], l[2], t) : mixP(l[2], l[3], t - 1), tour = clamp(t), rail = clamp(t - 1), w = Math.max(s, 0.62);
+      g.lineCap = g.lineJoin = 'round';
+      if (rail > 0) { const [a, b] = at(hub), [x, y] = at(mixP(hub, term, soft(rail * 1.3))); g.globalAlpha = 1; g.strokeStyle = c.rail; g.lineWidth = 4.5 * w; g.setLineDash([12 * w, 10 * w]);
+        g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
+      g.strokeStyle = c.tour; g.lineWidth = mix(2, 4.5, tour) * w;
+      legs.forEach((l, i) => { const back = i === 6, part = back ? soft(tour * 1.6 - 0.6) : soft(enter * 1.7 - 0.5 - i * 0.03); if (part <= 0) return;
+        const a = from(l), b = l[0], lift = (1 - tour) * 0.16 * Math.hypot(b[0] - a[0], b[1] - a[1]); g.globalAlpha = mix(0.8, 1, tour);
+        g.beginPath(); for (let k = 0; k <= 24; k++) { const f = k / 24 * part, q = mixP(a, b, f), [x, y] = at([q[0], q[1] + 4 * lift * f * (1 - f)]); if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); });
+      g.globalAlpha = enter; const dot = (p, r, fill, ring) => { const [x, y] = at(p); g.beginPath(); g.arc(x, y, r * w, 0, 7); g.fillStyle = fill; g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 4 * w; g.stroke(); } };
+      [n0, n1, f0, f1, n2, n3].forEach((p) => dot(p, 7, c.hub)); dot(hub, 13, c.hub);
+      if (rail > 0) { g.globalAlpha = soft(rail * 2 - 0.6); dot(term, 10, getComputedStyle(document.body).backgroundColor, c.rail); }
+      g.globalAlpha = 1;
+    } };
   }
-  const start = () => { const box = document.querySelector('.lp-demo'); if (!box) return setTimeout(start, 60);
-    if (box.dataset.ready) return; box.dataset.ready = '1'; cycle(box, JSON.parse(box.dataset.colours)); };
+
+  // ----- preview of the dashboard -----
+  function preview(section) {
+    const win = section.querySelector('.lp-win'), tilt = section.querySelector('.lp-tilt'), plans = JSON.parse(win.dataset.plans), buttons = [...win.querySelectorAll('.lw-plans button')];
+    const values = [...win.querySelectorAll('.lw-tile b')], deltas = [...win.querySelectorAll('.lw-tile em')], paths = [...win.querySelectorAll('.lw-lines path')], bars = [...win.querySelectorAll('.lw-bars li')];
+    const de = (v, d = 0) => v.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d}), nb = String.fromCharCode(8239);
+    const show = [(v) => de(v) + nb + 'kg', (v) => de(v) + nb + '€', (v) => de(v), (v) => de(v * 100, 1) + nb + '%'];
+    const pts = (m) => m.map((y, i) => (i * 20).toFixed(1) + ',' + y.toFixed(2)).join(' ');
+    let now = plans[0], raf = 0, touched = false, started = false;
+    win.querySelector('.lw-ist').setAttribute('points', pts(plans[0].months));
+    const paint = (v, m) => { v.forEach((x, i) => { values[i].textContent = show[i](x); }); win.querySelector('.lw-now').setAttribute('points', pts(m)); };
+    function set(n, instant) {
+      const goal = plans[n], v0 = now.values, m0 = now.months, t0 = performance.now(); cancelAnimationFrame(raf);
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); bars.forEach((b, i) => b.classList.toggle('is-on', i === n));
+      deltas.forEach((d, i) => { d.textContent = goal.delta[i]; d.classList.toggle('is-quiet', !/[0-9]/.test(goal.delta[i])); });
+      paths.forEach((p) => { const w = +p.dataset.w.split(',')[n]; p.style.strokeWidth = w; p.style.opacity = w ? 0.92 : 0; });
+      const step = (t) => { const f = instant || still ? 1 : 1 - Math.pow(1 - clamp((t - t0) / 900), 3);
+        now = {values: v0.map((x, i) => mix(x, goal.values[i], f)), months: m0.map((x, i) => mix(x, goal.months[i], f))}; paint(now.values, now.months); if (f < 1) raf = requestAnimationFrame(step); };
+      step(t0);
+    }
+    buttons.forEach((b, i) => b.addEventListener('click', () => { touched = true; set(i); }));
+    set(still ? 2 : 0, true);
+    return { el: section, draw(top) {
+      const r = tilt.offsetTop + top, p = still ? 1 : soft((innerHeight - r) / (innerHeight * 0.72)); tilt.style.setProperty('--p', p.toFixed(4));
+      // Once in view the plans play through a single time, unless someone picks one.
+      if (p > 0.92 && !started && !still) { started = true; setTimeout(() => touched || set(1), 900); setTimeout(() => touched || set(2), 2900); }
+    } };
+  }
+
+  function steps(section) {
+    const list = section.querySelector('.lp-steps'), items = [...section.querySelectorAll('.lp-step')];
+    return { el: section, draw(top) { const r = list.offsetTop + top, p = still ? 1 : clamp((innerHeight * 0.88 - r) / (innerHeight * 0.42));
+      list.style.setProperty('--p', p.toFixed(4)); items.forEach((it, i) => it.classList.toggle('is-on', p > 0.06 + i * 0.32)); } };
+  }
+
+  function start() {
+    const a = document.querySelector('.lp-story'), b = document.querySelector('.lp-show'), c = document.querySelector('.lp-how');
+    if (!a || !b || !c || !document.querySelector('.lp-scene')) return setTimeout(start, 50);
+    const scenes = [story(a), preview(b), steps(c)]; let y = scrollY, frame = 0;
+    const paint = () => scenes.forEach((s) => { const top = s.el.getBoundingClientRect().top + scrollY - y; if (top < innerHeight * 1.2 && top + s.el.offsetHeight > -innerHeight * 0.2) s.draw(top); });
+    const tick = () => { frame = 0; const gap = scrollY - y; y = still || Math.abs(gap) < 0.4 ? scrollY : y + gap * 0.16; paint(); if (y !== scrollY) go(); };
+    const go = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    addEventListener('scroll', go, {passive: true}); addEventListener('resize', () => { scenes[0].resize(); y = scrollY; paint(); });
+    new ResizeObserver(() => { scenes[0].resize(); paint(); }).observe(a.querySelector('.lp-morph')); paint();
+  }
   start();
 })();
 </script>"""

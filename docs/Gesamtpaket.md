@@ -19,7 +19,7 @@ Verwendung: Diese Datei als `docs/Gesamtpaket.md` ins Repository legen. Abschnit
 | E5 | Karte zeigt Luftlinien zwischen Ortsschwerpunkten (wie Blatt `Routen`) | Das Modell rechnet nicht mit Straßengeometrie. Eine gezeichnete Straßenroute würde etwas zeigen, das nicht berechnet wird |
 | E6 | Straßenrouting (ORS, OSRM) ist nicht Teil des Kerns. Optional nur als Darstellung (Prompt S19, Could), dann deutlich beschriftet | schützt die Abnahme gegen Excel |
 | E7 | Ortsdaten aus Blatt `PLZ_Orte` (GeoNames, CC BY 4.0). Kein Geocoding zur Laufzeit | keine Limits, keine Schlüssel, offline lauffähig |
-| E8 | Agent: Gemini (kostenlose Stufe) hinter `LLMProvider`, plus Demo-Modus mit aufgezeichneten Antworten | Projektplan D3 |
+| E8 | Agent: Gemini (kostenlose Stufe) hinter `LLMProvider`, plus Demo-Modus mit aufgezeichneten Antworten. Am 22.12.2026 aufgehoben: kein Assistent in der App, Abschnitt 10 und S15 sind nur noch Verlauf | Projektplan D3 |
 | E9 | Demo läuft lokal auf dem Rechner der Vortragenden. Keine öffentliche Instanz mit dem kostenlosen Schlüssel | Nutzungsbedingungen, Projektplan D3 (unsere Auslegung, vor Veröffentlichung prüfen) |
 | E10 | Design: heller Modus, ruhig, eine Akzentfarbe, keine dekorativen Elemente | Abschnitt 7 |
 
@@ -370,37 +370,36 @@ Vier Seiten mit derselben Kopfzeile über die volle Breite: links Wortmarke „T
 
 ```
 /            START
-             Weniger Fahrten, weniger Emissionen.   | Netz der Beispieldaten (Vorher: Ist | Nachher: M3)
-             ( Mit Beispieldaten starten → )  ( Eigene Sendungen erfassen )
-             CO2e | Kosten | Fahrzeug-km | Servicegrad (M3 gegen Ist, Beispieldaten)
-             Ablauf 01 02 03 | Funktionen (6) | Methodik | Bereit für den ersten Plan?
+             Gleiche Fracht. Weniger Fahrten.      | bewegte Szene, frei erfunden        ( Jetzt testen )
+             Dieselben Sendungen, drei Pläne       | Bildfolge, folgt dem Scrollen
+             Das Ergebnis auf einen Blick          | Vorschau des Dashboards, Beispieldaten
+             So entsteht der Plan: 1 | 2 | 3       ( Eigene Sendungen planen )
 ```
 
 
 ```
-/rechnen     RECHNEN
-             Transport rechnen.          (rechnen kursiv, Serif)
-             Sendungen erfassen, Parameter prüfen, berechnen.
-             ---------------------------------------------------------------
-             01 Sendungen   | Formular | Einfügen / CSV | Freitext
-             ---------------------------------------------------------------
-             02 Parameter   | BAHNVERLAGERUNG A01 A02 A05 A04 | BÜNDELUNG A10 A09
-                            | KOSTEN A08 | DISTANZ I01, Straßen-km
-             rechts mitlaufend: Zusammenfassung (Sendungen, Parameter, CO2e Δ, Kosten Δ, Servicegrad,
-             Berechnen und Ergebnis öffnen →); unter 1100 px stattdessen die schwebende Leiste
+/rechnen     PLANER
+             links Schritte: Sendungen | Regeln
+             1 Sendungen  ( Beispieldaten | Datei oder Excel | Einzeln eingeben )   Weiter zu den Regeln
+                          Sendungen | Zeitraum | Relationen | Gewicht
+                          Liste oder Eingabe (breit)     | Sendungen je Monat, Startorte
+             2 Regeln     A01, A08, A06 mit Regler       | Distanz der Sendungen     Ergebnis zeigen
+                          Weitere Regeln: A05 A02 A09 A07 I01 A04, Straßen-km
 
 /ergebnis    ERGEBNIS
-             53,3 % weniger CO2e.
-             ( Ist | M2 | M3 )  ● Plan zulässig            Wie wird gerechnet?  ( Parameter ändern )  mitlaufend
-             CO2e | Kosten | Fahrzeug-km | Servicegrad   (Wie berechnet? führt zu Info)
-             ( Karte ) Sendungen  Touren  Szenarien
+             links Bereiche: Übersicht | Karte | Touren | Sendungen (öffnet erst nach dem Planer)
+             ( Einzelversand | Bündelung | Bahn und Bündelung )      Regeln ändern  Sendungen exportieren
+             CO2e | Kosten | Lkw-km | Servicegrad
+             Karte (breit)                  | Pläne im Vergleich
+             CO2e je Monat (breit)          | Größte CO2e-Einsparung
+             Eigener Plan (zwei Regler)     | Alle Pläne im Vergleich
 
 /info        INFO
              So wird gerechnet.
              Seitennavigation links: Erklärung | Annahmen und Quellen | Prüfungen | Sensitivität | Agent-Spur
 ```
 
-„Berechnen“ wartet eine laufende Neuberechnung ab und öffnet `/ergebnis?tab=karte`. Tabs per `?tab=`: Ergebnis `karte|sendungen|touren|szenarien` (dazu `?tour=N`), Info `erklaerung|annahmen|pruefungen|sensitivitaet|agent` (dazu `?k=` für die Kennzahl). `/analyse` leitet auf `/ergebnis` weiter. Alle Seiten teilen den Stand je Browser (Sendungen, Parameter, Szenario, Agent-Spur).
+„Ergebnis zeigen“ wartet eine laufende Neuberechnung ab und öffnet `/ergebnis`; vorher leitet `/ergebnis` in den Planer. Bereiche per `?tab=`: Ergebnis `vergleich|karte|touren|strasse|sendungen` (ohne Angabe die Übersicht, dazu `?tour=N`), Info `erklaerung|annahmen|pruefungen|sensitivitaet|agent` (dazu `?k=` für die Kennzahl). `/analyse` leitet auf `/ergebnis` weiter. Alle Seiten teilen den Stand je Browser (Sendungen, Parameter, Szenario, Agent-Spur).
 
 Reaktive Schaltflächen: Hover hebt um 1 px, Druck skaliert auf 0,97, Pfeil gleitet nach rechts; während einer Rechnung zeigt die Schaltfläche einen Fortschrittsbalken (`is-loading`, `aria-busy`). Abschnitte der Startseite blenden beim Erreichen ein (`tk-inview`); ohne JavaScript und bei `prefers-reduced-motion` sind sie sofort sichtbar.
 

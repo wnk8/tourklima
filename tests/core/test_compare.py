@@ -86,7 +86,7 @@ def test_road_variant_uses_relation_table(tmp_path: object) -> None:
     assert {r.distanz_quelle for r in road.valid_rows} == {"Relationstabelle"}
     assert {r.distanz_km for r in road.valid_rows} == {400.0}
     # Standardrechnung bleibt unverändert (Excel-Abnahme)
-    assert result.kpis["M3"].co2_fzgkm_kg == pytest.approx(143296.666562641, rel=1e-9)
+    assert result.kpis["M3"].co2_fzgkm_kg == pytest.approx(151034.650616541, rel=1e-9)
     rows, total, median = road_vs_air(result, road_distances(result, cache), model.params)
     assert len(rows) == 45 and total is not None and median is not None
     assert all(math.isclose(r.naeherung_km, r.luftlinie_km * 1.22) for r in rows)
