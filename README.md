@@ -1,3 +1,5 @@
+![tourklima: Gleiche Fracht. Weniger Fahrten. Punktkarte von Deutschland mit Fahrten ab drei Startorten](docs/images/banner.png)
+
 # tourklima: Transportplanung, die Fahrten bündelt
 
 tourklima ist eine Web-App für die Transportplanung. Sie nimmt eine Liste von Sendungen (Datum, Start, Ziel, Gewicht) und rechnet aus, wie viel CO₂e, Kosten und Lkw-Kilometer drei verschiedene Pläne verursachen:
@@ -7,8 +9,6 @@ tourklima ist eine Web-App für die Transportplanung. Sie nimmt eine Liste von S
 3. **Bahn und Bündelung**: lange Strecken gehen auf die Bahn, der Rest wird gebündelt.
 
 Die App ist der Python-Nachbau des Excel-Modells v13 „Nachhaltiges Transportkonzept“ (Seminar Planungsprozesse BLO513/WPML733, HWG Ludwigshafen). Die Excel bleibt maßgeblich: Alle Kennzahlen und alle 2.266 Sendungen der Beispieldaten stimmen auf neun Nachkommastellen mit ihr überein.
-
-![Startseite von tourklima mit Titel, Aktion „Jetzt testen“ und animiertem Netz](docs/images/00_start.png)
 
 ## Das Ergebnis der Beispieldaten auf einen Blick
 

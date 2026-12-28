@@ -512,3 +512,4 @@ Auftrag: "update https://github.com/wnk8/Transportoptimierung.git"
 Umsetzung: Projektstand mit Dashboard, Startseite und Planer übertragen. Excel-Mappen, Referenz-CSVs, Routen-Cache und `.env` bleiben lokal; `.gitignore` schließt jetzt auch die CSVs in `data/reference/v11` aus. README an den Planer mit zwei Schritten angepasst. `test_sankey_counts_every_shipment_once` läuft nur noch mit vorhandener Excel, wie die Nachbartests.
 
 Offen: Pastellfarben und neue Abstände sind ein Entwurf und nicht enthalten.
+Nachtrag Banner: Die README beginnt mit `docs/images/banner.png`, aufgenommen aus der Szene der Startseite. Es ersetzt dort das Bild `00_start.png`; die Datei bleibt.
