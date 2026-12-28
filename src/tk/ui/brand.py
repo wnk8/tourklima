@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+BRAND = "tourklima"
+"""Markenname in Texten und in der Wortmarke."""
+
 MARK_PATHS = '<path d="M4 9c8 0 9 7 15 7"/><path d="M4 23c8 0 9-7 15-7"/><path d="M19 16h9"/>'
 """Zwei Linien laufen in eine (32 px Raster)."""
 
@@ -24,4 +27,4 @@ def logo_mark(size: int = 28) -> str:
 
 def logo(size: int = 28) -> str:
     """Zeichen und Wortmarke als eine Zeile."""
-    return f'<span class="tk-logo">{logo_mark(size)}<span class="tk-logo-word">tourklima</span></span>'
+    return f'<span class="tk-logo">{logo_mark(size)}<span class="tk-logo-word">{BRAND}</span></span>'

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import html
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from nicegui import ui
 
 from tk.ui import format as fmt
+from tk.ui.icons import icon
 
 
 def kpi_tile(
@@ -58,7 +60,9 @@ def empty_state(
     with ui.element("div").classes("tk-card flex flex-col items-start gap-2"):
         ui.label(text)
         if action_label and on_action:
-            ui.button(action_label, on_click=on_action).props("unelevated no-caps color=primary")
+            ui.button(action_label, on_click=on_action).props(
+                "unelevated no-caps color=primary text-color=ink"
+            )
 
 
 def loading_state(text: str) -> None:
@@ -69,16 +73,31 @@ def loading_state(text: str) -> None:
             ui.element("div")
 
 
-def error_state(cause: str, next_step: str) -> None:
-    """Fehler: Ursache und nächster Schritt."""
+def error_state(
+    cause: str, next_step: str, action_label: str | None = None, on_action: Callable[[], Any] | None = None
+) -> None:
+    """Fehler: Ursache und nächster Schritt, auf Wunsch mit einer Aktion (etwa Rückgängig)."""
     with ui.element("div").classes("tk-error flex flex-col").props('role="alert"'):
         ui.label(cause).style("font-weight:600")
         ui.label(next_step)
+        if action_label and on_action:
+            ui.button(action_label, on_click=on_action).props("flat dense no-caps color=dark").classes(
+                "self-start"
+            )
 
 
-def success_state(text: str) -> None:
-    """Erfolg: knappe Bestätigung."""
-    ui.label(text).classes("tk-success").props('role="status"')
+def success_state(
+    text: str, action_label: str | None = None, on_action: Callable[[], Any] | None = None
+) -> None:
+    """Erfolg: knappe Bestätigung, auf Wunsch mit einer Aktion (etwa Rückgängig)."""
+    if not (action_label and on_action):
+        ui.label(text).classes("tk-success").props('role="status"')
+        return
+    with (
+        ui.element("div").classes("tk-success flex items-center justify-between gap-3").props('role="status"')
+    ):
+        ui.label(text)
+        ui.button(action_label, on_click=on_action).props("flat dense no-caps color=dark")
 
 
 def note(text: str) -> None:
@@ -109,7 +128,7 @@ def number_field(
                 ui.label(field_id).classes("tk-id")
             ui.label(label)
             if tooltip:
-                ui.tooltip(tooltip).style("max-width:360px;font-size:12px;white-space:pre-line")
+                ui.tooltip(tooltip).style("max-width:360px;font-size:var(--text-sm);white-space:pre-line")
         num = ui.number(
             value=value,
             step=step,
@@ -192,15 +211,112 @@ def kpi_stat(
             ui.link("Herleitung", explain_href).classes("tk-link").props(f'aria-label="Herleitung {label}"')
 
 
-def choice_card(title: str, meta: str, selected: bool, on_click: Callable[[], Any]) -> ui.element:
-    """Auswahlkarte: ganze Fläche klickbar, Auswahl per aria-pressed (Rahmen in --brand)."""
+def choice_card(
+    title: str, meta: str, selected: bool, on_click: Callable[[], Any], symbol: str = "check"
+) -> ui.element:
+    """Auswahlkarte: ganze Fläche klickbar, Auswahl per aria-pressed (Navy-Fläche und Haken)."""
     card = (
         ui.element("button")
         .classes("tk-choice")
         .props(f'type="button" aria-pressed="{str(selected).lower()}"')
     )
     with card:
+        ui.html(icon(symbol, "lg"), sanitize=False).classes("tk-choice-icon")
         ui.label(title).classes("tk-choice-title")
-        ui.label(meta).classes("tk-choice-meta")
+        if meta:
+            ui.label(meta).classes("tk-choice-meta")
+        ui.html(icon("check", "md"), sanitize=False).classes("tk-choice-on")
     card.on("click", lambda _e: on_click())
     return card
+
+
+class Segment(ui.element):
+    """Umschalter mit sich ausschließenden Optionen (``aria-pressed``).
+
+    Der Browser markiert die gewählte Option sofort; Python zieht den Zustand danach nach.
+    """
+
+    PRESS = (
+        "(e) => { for (const b of e.currentTarget.parentElement.children) "
+        "b.setAttribute('aria-pressed', String(b === e.currentTarget)); emit(); }"
+    )
+
+    def __init__(
+        self, options: dict[str, str], value: str, on_change: Callable[[str], Any], label: str
+    ) -> None:
+        super().__init__("div")
+        self.classes("tk-segment").props(f'role="group" aria-label="{html.escape(label)}"')
+        self.value = value
+        self._on_change = on_change
+        self._buttons: dict[str, ui.element] = {}
+        with self:
+            for key, text in options.items():
+                button = ui.element("button").props(
+                    f'type="button" aria-pressed="{str(key == value).lower()}"'
+                )
+                with button:
+                    ui.label(text)
+                button.on("click", lambda _e, k=key: self.set_value(k), js_handler=self.PRESS)
+                self._buttons[key] = button
+
+    def set_value(self, value: str) -> None:
+        changed, self.value = value != self.value, value
+        for key, button in self._buttons.items():
+            button.props(f'aria-pressed="{str(key == value).lower()}"')
+        if changed:
+            self._on_change(value)
+
+
+def icon_button(name: str, label: str, on_click: Callable[[], Any]) -> ui.element:
+    """Kleine Schaltfläche nur mit Icon; die Beschriftung steht als Name und Kurzhinweis bereit."""
+    button = ui.element("button").classes("tk-iconbtn")
+    button.props(f'type="button" aria-label="{html.escape(label)}" title="{html.escape(label)}"')
+    with button:
+        ui.html(icon(name), sanitize=False)
+    button.on("click", lambda _e: on_click())
+    return button
+
+
+@dataclass(frozen=True, slots=True)
+class Col:
+    """Tabellenspalte. ``decimals`` gesetzt: Zahl, rechtsbündig, nach Wert sortiert und deutsch formatiert."""
+
+    name: str
+    label: str
+    decimals: int | None = None
+    percent: bool = False
+    date: bool = False
+
+
+def data_table(
+    cols: list[Col], rows: list[dict[str, Any]], key: str, per_page: int = 15, label: str = ""
+) -> ui.table:
+    """Sortierbare Tabelle auf Rohwerten: Zahlen und Daten (ISO) sortieren nach Wert, nicht nach ihrem Text.
+
+    ``per_page=0`` zeigt alle Zeilen. Lange Tabellen scrollen im eigenen Rahmen, die Kopfzeile bleibt stehen.
+    """
+
+    def column(c: Col) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "name": c.name,
+            "label": c.label,
+            "field": c.name,
+            "sortable": True,
+            "align": "left" if c.decimals is None else "right",
+        }
+        if c.decimals is not None:
+            digits = f"{{minimumFractionDigits: {c.decimals}, maximumFractionDigits: {c.decimals}}}"
+            value, unit = ("v * 100", " + '\\u202f%'") if c.percent else ("v", "")
+            out[":format"] = (
+                f"v => v == null ? '' : ({value}).toLocaleString('de-DE', {digits}).replace('-', '\u2212'){unit}"
+            )
+        elif c.date:
+            out[":format"] = "v => /^\\d{4}-\\d\\d-\\d\\d$/.test(v) ? v.split('-').reverse().join('.') : v"
+        return out
+
+    table = ui.table(
+        columns=[column(c) for c in cols], rows=rows, row_key=key, pagination={"rowsPerPage": per_page}
+    )
+    hide = " hide-pagination" if per_page == 0 or len(rows) <= per_page else ""
+    table.props(f"dense flat{hide}" + (f' aria-label="{html.escape(label)}"' if label else ""))
+    return table.classes("w-full tk-table")

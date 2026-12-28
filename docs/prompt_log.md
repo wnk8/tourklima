@@ -310,3 +310,205 @@ Gates: ruff, mypy grün, pytest 221 bestanden.
 Auftrag: die Ergebnisseite so einfach und übersichtlich wie die Startseite gestalten, gleiches Designschema.
 Umsetzung: Kopf links bündig mit Kernaussage in großer Schrift (Einsparung des gewählten Plans), ein Satz mit der Kostenänderung in Worten, Status. Neuer Abschnitt "Drei Pläne im Vergleich": Einzelversand, Bündelung, Bahn und Bündelung nebeneinander mit CO₂e, Kosten, Lkw-km und Servicegrad als Zahl und Balken (gegen den größten Wert der Zeile); ein Klick wählt den Plan für Kernaussage und Karte. Ersetzt Stepper, Kennzahlkarten, Szenario-Umschalter und den Tab Szenarien mit Tabelle und Diagramm. "Details" mit einer Tab-Ebene (Karte, Touren, Straße, Sendungen) als ruhige Unterstreichung; Routenvergleich und Verbleib der Sendungen unter einem zugeklappten Abschnitt, der bei geteiltem Link mit Routen offen startet. Aktionen in einer Fläche am Ende.
 Gates: ruff, mypy grün, pytest 221 bestanden.
+
+## Überarbeitung zur Produktreife: neue Karte, Bedienung, Zuverlässigkeit (22.12.2026)
+Auftrag: das Projekt auf Produktniveau heben: mühelose Bedienung, bessere Karte, einheitliche Oberfläche, alle bekannten Fehler und Altlasten beheben.
+Umsetzung Karte: Leaflet mit drei Karten, Zeitgebern und Rasterkacheln ersetzt durch eine Karte mit MapLibre GL (lokal beigelegt, `ui/map_canvas.js`) und Vektorkacheln von OpenFreeMap. Umschalter Vorher, Nachher, Differenz; Lkw-Linien folgen den ORS-Routen, Bahn schematisch und gestrichelt; daneben durchsuchbare Relationsliste, das Detail öffnet in derselben Spalte. Ohne Netz Umrisse aus Natural Earth, ohne WebGL eine SVG-Darstellung.
+Umsetzung Bedienung: Listen ersetzen, leeren oder bereinigen lässt sich rückgängig machen; Formular mit Datumsfeld, leert sich nach dem Hinzufügen; Export als ein Menü oben rechts; eine Kopfzeile für alle Seiten, auch auf dem Telefon mit allen vier Seiten; Tabellen sortieren nach Wert statt nach Text und zeigen den gewählten Plan; Kernaussage folgt dem Vorzeichen und nennt den Servicegrad.
+Umsetzung Zuverlässigkeit: neue Adresse von OpenRouteService (alte seit 24.11.2026 abgeschaltet); Rechnungen laufen nacheinander und fassen schnelle Änderungen zusammen; Sitzungen begrenzt; Caches werden vollständig geschrieben und bei Beschädigung neu aufgebaut; Import mit Grenzen und verständlichen Meldungen; Fehler des Assistenten abgefangen, bei abgelehntem Schlüssel nennt er den Grund und antwortet im Demo-Modus; Linien der Karte warten nicht mehr auf den Kachelserver; App startet ohne den Ordner `photos`; Mappe wird beim Start im Hintergrund geladen. Rechenkern unverändert.
+Gates: ruff, mypy grün; pytest 248 bestanden (217 im schnellen Lauf, 31 Browser- und UI-Tests), 1 übersprungen. Abweichung zur Excel unverändert höchstens 1e-9, Snapshot 1e-8.
+
+## Gemini und Assistent aus der App entfernt (22.12.2026)
+Auftrag: die Gemini-Option entfernen, nichts löschen.
+Umsetzung: Eingabeart "In Worten", Assistent-Protokoll, Gemini-Anbieter, Paket google-genai und die Schlüssel in `.env.example` entfernt. Dateien unter `src/tk/agent`, `ui/agent_panel.py` und `docs/images/07_assistent.png` bleiben ungenutzt liegen, weil nichts gelöscht werden soll. E8 im Gesamtpaket als aufgehoben markiert, Demo-Skript angepasst.
+Gates: ruff, mypy grün; pytest 249 bestanden (217 im schnellen Lauf, 32 Browser- und UI-Tests), 1 übersprungen.
+
+## Desktop-Cockpit: Ergebnis, Karte und Planer verfeinert (22.12.2026)
+Auftrag: das bestehende Design weiterentwickeln, Desktop zuerst: bessere Platznutzung, direktere Bedienung, Karte, Liste, Plankarten und Tabellen als ruhiges Cockpit; keine Rückschritte.
+Umsetzung Ergebnis: volle Breite, Kopf und Plankarten verdichtet (vier Kennzahlen nebeneinander, neu mit Änderung gegen den Einzelversand); Karte und Liste passen ab 1280 × 800 px auf einen Bildschirm; Bedienelemente in einer Zeile mit den Tabs. Relationsliste als Tabelle mit sortierender Kopfzeile, die eingesparten kg stehen neben den Prozent, weil die Reihenfolge nach kg geht. Das Detail öffnet über der Karte, die Liste bleibt stehen; vor und zurück, Tastatur (/, Pfeile, Enter, Esc), Liste und Linie heben sich gegenseitig hervor. Straße mit Tabelle neben der Karte; Touren mit vor und zurück und markierter Zeile; Sendungen mit feststehender Kopfzeile und 50 Zeilen.
+Umsetzung Planer: Eingabearten links, Eingabe rechts daneben; Formular in einer Zeile, Enter fügt hinzu und setzt den Fokus auf Von; doppelte Statuszeilen entfernt.
+Rechenkern unverändert.
+
+## Ein Rahmen für alle Seiten, Startseite und Planer gefüllt (23.12.2026)
+Auftrag: die bestehende Website modern, intuitiv und visuell einheitlich machen; die 147 Vorlagen in `8b-free-templates` dienen als Referenz.
+Umsetzung Rahmen: Kopfzeile, Inhalt und Fußzeile aller vier Seiten beginnen an derselben Kante (`--gutter`, `--page-max` in ui/theme.py). Fußzeile kürzer, der Dateiname der Mappe steht jetzt unter Annahmen und Quellen.
+Umsetzung Start: Titel größer, Animation im Querformat und ohne sich kreuzende Touren, Schritte als Zeilen über die volle Breite, dunkles Feld mit Überschrift neben den vier Punkten, Balken der Szene die meiste Zeit gefüllt. Veralteten Hinweis auf die Eingabe in eigenen Worten entfernt.
+Umsetzung Planer: Beispieldaten zeigen Zeitraum, Orte, Gewicht und die ersten vier Zeilen. Ergebnis: Relationsliste breiter, Ortsnamen bei 1280 px nicht mehr abgeschnitten; am Telefon zeigen nicht gewählte Pläne nur CO₂e und Kosten.
+Umsetzung Info: keine Haarlinien, Fragen als ruhige Flächen, Themen brechen auf schmalen Bildschirmen um, breite Tabellen scrollen im eigenen Feld. Scrollbare Tabellen und Details sind per Tastatur erreichbar.
+Rechenkern unverändert.
+Gates: ruff, mypy grün. pytest: 256 bestanden, 4 nicht bestanden. Die vier (test_columns S7 und S10, test_tour_lines, test_tour_heads) schlugen schon vor der Änderung fehl: In der Beispielmappe ist Input!G47 (Paletten) leer, die Referenz-CSV vom Oktober hat dort 1. Offen, ob Mappe oder Referenz stimmt. Browser: 15 Ansichten bei 360, 768, 1280 und 1920 px ohne seitliches Scrollen; axe (WCAG A und AA) bei 360, 1280 und 1920 px ohne Befund.
+
+## Redesign "Leitstand" (23.12.2026)
+Auftrag: komplettes UI/UX-Redesign über Start, Planer, Ergebnis und So funktioniert's mit klarem, modernem Design-System, mobil und barrierefrei samt Tastatur; Rechenkern unverändert, `8b-free-templates` nur als Referenz.
+Umsetzung System: blasses Navy als Seitengrund, weiße Arbeitsflächen, Gewähltes überall mit Navy gefüllt, Radien in drei Stufen, Feldrahmen mit 3 : 1 (Tokens und Begründung in tk-overrides.css, Abweichung 6). Jost bleibt die einzige Schrift; Geist wurde probiert und verworfen, weil beide Design-Gates es ablehnen.
+Umsetzung Seiten: Navigation als Gruppe rechts, auf dem Telefon als feste Leiste unten; Eingabearten mit Icon und Haken; Plankarten, Tabs und Themen im selben Muster; Relationsliste mit festen Zahlenspalten.
+Umsetzung Bedienung: Sprunglink zum Inhalt, Tabellenköpfe und Tourzeilen mit Enter und Leertaste.
+Behobener Fehler: Die Karte unter Touren blieb leer, wenn die Daten vor dem Kartenstil ankamen; sie wird jetzt nachgezeichnet.
+Rechenkern unverändert: In `src/tk` weichen nur Dateien unter `ui` vom Stand davor ab.
+Gates: ruff, mypy grün. pytest: 267 bestanden (241 im schnellen Lauf, 26 im Browser), davon 11 neu (4 Browsertests, 7 Kontrastpaare); 4 nicht bestanden, dieselben wie zuvor (test_columns S7 und S10, test_tour_lines, test_tour_heads). axe (WCAG 2.2 A und AA) in 56 Ansichten bei 360, 768, 1280 und 1920 px ohne Befund, kein seitliches Scrollen. taste-skill inspect: Planer und Info ohne FAIL; Start meldet few-pictures (bewusst, keine Fotos auf Wunsch), eyebrow (ein Link am Ende des Abschnitts davor, kein Kicker) und covered-text; Ergebnis meldet covered-text (Text läuft beim Scrollen unter die feste Leiste). impeccable: Start (ein Hinweis auf die gezeichnete Animation), Planer und Info ohne Befund; Ergebnis meldet cramped-padding am Kartennachweis von MapLibre, offen gelassen.
+Offen: Die Bilder in `docs/handbuch` und `docs/images/07_assistent.png` zeigen noch ältere Stände.
+
+## Startseite neu: dunkel, bildschirmfüllend, einfacher (23.12.2026)
+Auftrag: Startseite komplett neu gestalten, einfacher zu bedienen; Vorbild für Look, Schrift, Gefühl und Animation ist quantum-systems.com.
+Quellen: Die Hauptseite sperrt automatische Browser (Cloudflare) und wurde nicht eingesehen. Grundlage sind das öffentliche Marken-Portal (Hausschrift Montserrat) und die Karriereseite der Firma (schwarzer Grund, weiße Schrift, Ecken 4 px, wenig Elemente). Übernommen sind keine Bilder, Texte oder Dateien.
+Umsetzung: Hero über den ganzen Bildschirm mit Deutschland als Punktfeld in Perspektive (`ui/landing_scene.py`, Umrisse Natural Earth); Einzelfahrten steigen als Bögen auf und falten sich zu Touren und Bahnstrecken, Netz je Durchlauf neu gewürfelt; Kamera folgt Zeiger und Scrollen; Pausenknopf, bei reduzierter Bewegung ein Standbild. Titel "Gleiche Fracht. Weniger Fahrten.", Satz leuchtet beim Scrollen auf, drei Szenarien nebeneinander mit sich zeichnenden Schemata, drei Schritte mit Ziffern auf Weiß, eine Aktion für eigene Sendungen. Das Feld "Was der Planer prüft und rechnet" entfällt auf der Startseite; Methodik und Prüfungen stehen auf /info. Eigene Tokens `--night-*` (Abweichung 7), die Arbeitsseiten bleiben unverändert.
+Rechenkern unverändert.
+Gates: ruff, mypy grün. pytest: 276 bestanden (248 im schnellen Lauf, 28 im Browser), 4 nicht bestanden, dieselben wie zuvor. axe in 56 Ansichten ohne Befund, kein seitliches Scrollen, 60 Bilder je Sekunde bei 1280 bis 1920 px. taste-skill meldet few-pictures (bewusst, keine Fotos auf Wunsch), impeccable overused-font für Montserrat (bewusst, gewünschte Schrift).
+
+## Trasse: dunkler Stil auf allen Seiten, Planer neu, Logo und Name (23.12.2026)
+Auftrag: den Stil der Startseite auf Planer, Ergebnis und So funktioniert's übertragen, den Planer einfacher und moderner machen, Logo und Name dürfen besser werden.
+Umsetzung System: ein dunkles Token-Set für alle Seiten (Abweichung 7 in tk-overrides.css, ersetzt Farben, Radien und Schrift von "Leitstand"), Montserrat überall, Karten- und Diagrammfarben für dunklen Grund neu gesetzt, Quasar im Dunkelmodus.
+Umsetzung Planer: ein Schritt je Bildschirm statt einer langen Seite; aus Sendungen, Prüfen, Regeln werden Sendungen und Regeln, die Prüfung läuft beim Laden mit; Regeln mit großer Zahl und Regler; feste Aktionszeile, "Direkt zum Ergebnis"; Rückmeldungen über der Eingabe; Fokus wandert beim Wechsel auf den Titel. Alte Links mit ?schritt=3 führen zum Ergebnis.
+Umsetzung Marke: Name Trasse, Zeichen mit zwei Linien, die auf eine gemeinsame Strecke einschwenken, gezeichneter Schriftzug, neues Favicon. Keine Markenrecherche gemacht. Ordner- und Skillnamen bleiben.
+Angepasste Tests: test_design_tokens (Textfarbe), test_contrast (dokumentierte Werte), zwei Snapshots (geprüft: nur Farbwerte geändert). Neu: fünf Browsertests für den Planer, vier neue Kontrastpaare ersetzen die der Startseite.
+Rechenkern unverändert.
+Gates: ruff, mypy grün. pytest: 280 bestanden (247 im schnellen Lauf, 33 im Browser), 4 nicht bestanden, dieselben wie zuvor. axe in 56 Ansichten bei 360, 768, 1280 und 1920 px ohne Befund, kein seitliches Scrollen. taste-skill meldet font-not-dealt (Montserrat statt Jost, gewünscht), auf Start few-pictures (bewusst) und covered-text am Telefon (Text läuft unter die feste Leiste); impeccable meldet overused-font (Montserrat) und den Kartennachweis von MapLibre.
+Offen: Die Bilder in `docs/handbuch` und `docs/images/07_assistent.png` zeigen ältere Stände.
+
+## Name und Logo zurück, Hintergründe vereinheitlicht (23.12.2026)
+Auftrag: bei tourklima und dem alten Logo bleiben; Hintergrundfarben überall gleichmäßig wie auf der Startseite.
+Umsetzung: Name, Zeichen, Wortmarke (Jost) und Favicon aus dem Stand vor "Trasse" wiederhergestellt. Alle Seiten nutzen einen Grund (`--ground`) und eine Flächenfarbe (`--bg`), auch die Landkarten (Wasser wie Grund, Land wie Fläche). Gewählte Karten unterscheiden sich nur durch den weißen Rahmen; auf So funktioniert's entfällt die große Fläche hinter den Karten und Tabellen.
+Angepasste Tests: dokumentierte Kontrastwerte und zwei Snapshots (geprüft: nur Farbwerte geändert).
+Rechenkern unverändert.
+Gates: ruff, mypy grün. pytest: 280 bestanden (247 im schnellen Lauf, 33 im Browser), 4 nicht bestanden, dieselben wie zuvor. axe in 56 Ansichten bei 360, 768, 1280 und 1920 px ohne Befund. Die Design-Gates (taste-skill, impeccable) wurden nach dieser Farbänderung nicht erneut ausgeführt.
+
+## Analyse und Umsetzungsplan (28.12.2026)
+Auftrag: Ordner zu Optimierung, Karte, Ablademengen, Excel und Kartendiensten prüfen, Plan und Übergabedokument erstellen, vor Code nach Freigabe fragen.
+Ergebnis: `IMPLEMENTIERUNG.md` im Wurzelordner. Hauptbefunde: Tourstrecke in M2 zu kurz (A10), Einzelversand ist nicht der tatsächliche Zustand (621 Touren im Datensatz), Bahn und Lkw mit verschiedener Methode gerechnet. Kein Code geändert.
+Gates (Kopie des Projekts): ruff, mypy grün. pytest: 247 bestanden, 4 nicht bestanden, dieselben wie zuvor (Input!G47 leer, laut Original_Data 1). Browsertests nicht ausgeführt.
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Excel v13 mit korrigierter Tourlogik (28.12.2026)
+Auftrag: Phase 1, nur Excel. v13 als Kopie der v12, Sortierung aufsteigend, Tourstrecke als Summe der Teilstrecken ohne A10, neue Tour bei unnötigem Umweg, Bezeichnung "Ist" korrigieren, Bahn als Methodengrenze, neue Prüfung. Danach anhalten.
+Umsetzung: `02_Excel-Modell/Thema1_Transportkonzept_v13.xlsx` und `..._v13_Beispieldaten.xlsx`, Änderungen in `02_Excel-Modell/Aenderungen_v13.md` und in der Mappe (Assumptions K8). v12 unverändert (SHA-256 gleich). Zusätzlich `Input!G47` auf 1 gesetzt (Original_Data I39).
+Ergebnis gegen Einzelversand: CO₂e M2 -14,4 %, M3 -50,8 %, Kosten -17,9 %, Lkw-km M3 -57,9 %, 949 Touren, 402 gebündelt, Servicegrad 75,7 %.
+Gates: 28 Läufe in LibreOffice gegen eine unabhängige Python-Rechnung ohne Abweichung über 0,0001, 21 Prüfungen bestanden, keine Fehlerwerte. Prüfung 21 erkennt drei absichtlich eingebaute Fehler. Nicht geprüft: Neuberechnung in Microsoft Excel.
+App unverändert, sie rechnet weiter mit v11. Tests der App daher nicht erneut ausgeführt.
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## App auf Excel v13 umgestellt (28.12.2026)
+Auftrag: Abschnitt 5.0, V2-0 bis V2-2, danach anhalten. Excel v13 ist maßgeblich, Excel-Dateien nicht verändern.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_V2`, 186 Dateien, alle SHA-256 geprüft. Bisherige Referenz unter `data/reference/v11`.
+Umsetzung Kern: Sortierung nach Entfernung aufsteigend, Tourstrecke als Summe der Teilstrecken, neue Tour bei Umweg oder fehlenden Koordinaten, Prüfung 21 mit zweitem Rechenweg, A10 entfernt. Die Version der Mappe steht nur in `src/tk/workbook.py`.
+Umsetzung Oberfläche, nur soweit nötig: Regler A10 entfernt, Texte zu A10 und v11 angepasst, Prüfungstabelle auf /info zeigt alle Zeilen (Prüfung 21 war sonst unsichtbar). Morris-Screening ohne A10 neu gerechnet.
+Tests: zuerst angepasst und scheitern gesehen. Neu: `tests/core/test_tour_legs.py`. Ganzzahlen werden exakt verglichen, weil die relative Toleranz Fehler im 13-stelligen Sortierschlüssel verdeckt hat. Vier Snapshots erneuert (geprüft: nur Planwerte geändert). Gegenprobe: vier absichtlich eingebaute Fehler werden erkannt.
+Ergebnis: größte relative Abweichung 2,8e-14 (Touren und Teilstrecken), 7,5e-15 (Kennzahlen).
+Befund Mappe: In `Input!AS` sind 1.171 von 1.715 gespeicherten Werten veraltet (alte Sortierung). Formel, Rang (AR) und `Touren!B` sind richtig, die Kennzahlen sind nicht betroffen. Behebung durch Neuberechnung in Microsoft Excel, danach Mappe nach `data/excel` kopieren und `make reference`.
+Gates: ruff, mypy grün. pytest: 298 bestanden (264 im schnellen Lauf, 34 im Browser), 1 erwarteter Fehlschlag (der Befund zu AS).
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Abgleich mit der in Microsoft Excel gespeicherten v13 (28.12.2026)
+Auftrag: Die Gruppe hat beide v13-Dateien in Microsoft Excel neu berechnet und gespeichert, Abgleich wiederholen.
+Ergebnis: Formeln und Eingaben unverändert, alle 1.715 Werte in `Input!AS` aktuell, "Alle Prüfungen bestanden". Mappen nach `data/excel` kopiert, Referenz neu erzeugt. Größte relative Abweichung: Kennzahlen 4,9e-14, Touren und Teilstrecken 7,7e-16, Relationen 8,8e-15.
+Der Test zu `Input!AS` ist jetzt eine feste Prüfung statt eines erwarteten Fehlschlags. Vorherige Fassung: `~/tourklima_Sicherungen/2026-12-28_v13_vor_Excel-Speichern`.
+Gates: ruff, mypy grün. pytest: 299 bestanden (265 im schnellen Lauf, 34 im Browser), keine Ausnahme.
+
+## Abladung und Restladung je Stopp (28.12.2026)
+Auftrag: Abschnitt 5.0, V2-3. Abladung und Rest je Stopp in kg und Paletten, konsistent zur Excel v13. Verbindlicher Stopp nach V2-4.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_V2-3`, 200 Dateien, alle SHA-256 gegen die Originale geprüft.
+Umsetzung: neues Modul `src/tk/stops.py`, abgeleitet aus den Tourzeilen (Touren G, I, J, S, AZ), keine eigene Planung. Tabelle "Ladung je Stopp" im Tab Touren (`src/tk/ui/stop_table.py`): Teilstrecke, Abladung, Rest und Auslastung.
+Festlegung: Aufeinanderfolgende Sendungen zum selben Ort sind ein Stopp. Wird ein Ort später erneut angefahren (nur mit eigenen Entfernungen möglich), ist das ein weiterer Halt, Touren V zählt dagegen verschiedene Orte. In den Beispieldaten kommt das nicht vor.
+Tests: zuerst geschrieben und scheitern gesehen. Alle 949 Touren gegen `touren_ref.csv` (T, V, G, D, I, J, Q, R, W, X, AZ) mit höchstens 1e-9 Abweichung, dazu Zufallsdaten: Summe der Abladungen gleich Tourladung, Rest fällt und endet bei 0, Auslastung bei Abfahrt höchstens 100 %.
+Gates: ruff, mypy grün. pytest: 309 bestanden (274 im schnellen Lauf, 35 im Browser).
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Karte und Routen in der Stoppreihenfolge der v13 (28.12.2026)
+Auftrag: Abschnitt 5.0, V2-4. Karte zeigt die Tour in der Reihenfolge der v13 statt nach dem nächsten Nachbarn, FAQ anpassen, gespeicherte Straßenrouten prüfen. Danach anhalten.
+Umsetzung: `tour_waypoints` (`src/tk/routing.py`), `custom_bundle` (`src/tk/compare.py`) und `tour_scene` (`src/tk/ui/map_view.py`) nutzen die Stopps aus `src/tk/stops.py`. Die Nummern auf der Karte sind die der Tabelle "Ladung je Stopp", die auch bei eigenen Touren steht. Die Funktion für den nächsten Nachbarn ist entfernt.
+Wirkung: 24 der 402 gebündelten Touren haben auf der Karte eine andere Reihenfolge. Kennzahlen unverändert.
+Randfälle: ein zweimal angefahrener Ort ist ein Punkt mit beiden Nummern. Ohne Koordinaten des Startorts bleibt die Karte leer, eigene Touren begannen bisher bei 0/0.
+Straßenrouten: 217 gebündelte Touren haben eine passende gespeicherte Route (geprüft: sie führt in der richtigen Reihenfolge an allen Stopps vorbei), 185 sind schematisch. Es fehlen 76 verschiedene Routen. Alle 45 Relationen sind vorhanden.
+Offen: `.env` mit `ORS_API_KEY` fehlt, `make routes` bricht deshalb ab. `routes.json` ist unverändert.
+Tests: zuerst geschrieben und scheitern gesehen, neu `tests/test_tour_order.py`. Alle 949 Touren gegen `touren_ref.csv`.
+Gates: ruff, mypy grün. pytest: 319 bestanden (283 im schnellen Lauf, 36 im Browser, auf vier Prozesse verteilt). Frühere Browserläufe brachen mit Zeitüberschreitungen ab, weil der Rechner in den Ruhezustand ging. Der Lauf ohne Ruhezustand ist vollständig grün.
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Texte und Quellen auf Stand v13 (28.12.2026)
+Auftrag: Abschnitt 5.0, V2-5 (P0-2, P0-3, P0-4 mit den Zahlen der v13). Freigabe durch den Auftrag "starte v2-5".
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_V2-5` (Windows-Rechner), 213 Dateien, alle SHA-256 gegen die Originale geprüft.
+Quellen: A12, A13 und B3 am GLEC-PDF gelesen (S. 77, 88, 97, 98, 100, 101), Tabellen am Seitenbild. B2 und α gegen GHG 2026 gerechnet. Bahn Diesel 30,7 steht in Tabelle 4 auf S. 97, der Text dort rundet auf 31. `emissionsfaktoren.csv` und die Quellenangaben in `02_ist_analyse.py` nachgezogen, Faktoren unverändert.
+Bezug: Einzelversand heißt nirgends mehr heutiger Zustand, neue Frage auf /info. R1 bis R3 stehen in Annahmen 7.1, mit v13 neu gerechnet.
+Ergebnis: Gegen die 621 gefahrenen Touren liegt M2 bei +3,1 % CO₂e, M3 bei −40,8 %. Mit Bahnfaktor für die 48 Bahn-Touren sind es +15,2 % und −33,8 %.
+Korrigiert: alte Tourformel mit A10 in Annahmen, Beispiele im Demo-Skript aus v11 (A01 = 400, Relation Stuttgart nach Mainz, Tour 1), sieben Bilder der README mit Zahlen aus v11.
+Tests: zuerst geschrieben und scheitern gesehen, neu `tests/core/test_limits.py`.
+Offen: Quellenspalten der Excel, Bericht der Ist-Analyse (.tex) und Folien nennen noch die Sekundärquelle bzw. v11. Lkw 7,5t in S2 der Ist-Analyse nutzt 223 (Klasse 7,5 bis 12 t), Tabelle 8 nennt für 3,5 bis 7,5 t 335.
+Gates: ruff, mypy grün. pytest: 324 bestanden (288 im schnellen Lauf, 36 im Browser).
+Fachliche Prüfung durch ein Gruppenmitglied, auch der Seiten am PDF: offen.
+
+## Straßenrouten vollständig (28.12.2026)
+Auftrag: Die Gruppe hat den Schlüssel eingetragen und die 76 fehlenden Routen abgerufen. Vollständigkeit prüfen und Zahlen nachziehen.
+Ergebnis: 414 Routen gespeichert, alle Profil `driving-hgv`. Alle 45 Relationen und alle 402 gebündelten Touren haben eine Straßenroute.
+Neue Werte in Annahmen 7.1: Straße 3,5 % länger als das Modell. 64 Touren mit mehr als 9 Stunden reiner Fahrzeit, davon 13 mit mehr als 13, höchstens 15,6 Stunden. Die früheren Werte (3,7 %, 12 Touren) beruhten auf 217 Touren.
+Kennzahlen unverändert. Neuer Test in `tests/core/test_limits.py`.
+Gates: ruff, mypy grün. pytest: 325 bestanden (289 im schnellen Lauf, 36 im Browser).
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Design für den Beamer (28.12.2026)
+Auftrag: Design aller vier Seiten verbessern, modern, klar, ruhig und in der Live-Demo bei 1920 x 1080 gut lesbar. Stil "Nacht", Name, Logo, Inhalte und Rechenkern bleiben. Vorgehen frei wählbar.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_Design`, 202 Dateien mit SHA-256-Liste, gegen die Originale geprüft.
+Schrift: eine Skala über Tokens, die von 1440 bis 1920 px mitwächst (Abweichung 8 in `tk-overrides.css`). Inhalte haben 14 bis 16 px statt 11 bis 13 px, die Werte der Pläne am Beamer 22 px. Die Änderung gegen den Einzelversand ist fett.
+Seiten: Startseite mit engeren Abschnitten, je Abschnitt ein Bildschirm am Beamer. Planer mit einheitlichen Abständen, großer Zahl und Einheit direkt daneben. Ergebnis mit größeren Ortsnamen, klar abgesetzten Bedienelementen der Karte und breiterer Liste. Info mit klaren Abschnittstiteln und lesbaren Tabellen.
+Behobene Fehler: Diagrammtitel waren dunkel auf dunkel, Schrift auf farbigen Routen-Pillen zu schwach, die Straßenroute einer Tour am Kartenrand abgeschnitten, der Routenvergleich auf dem Telefon 42 px zu breit, "1 Tage" beim Standardwert.
+Figma: nicht genutzt. Die Regeln liegen als Tokens im Code, geprüft wurde direkt an der laufenden App. Es wurde nichts hochgeladen.
+Kennzahlen unverändert: Der Vergleich mit der Sicherung zeigt nur Änderungen unter `src/tk/ui`, an Tests und Dokumenten.
+Tests: 13 neue, kein bestehender angepasst. Neu geprüft werden Schrift auf Routenfarben, Diagrammtitel, Schriftgrößen aus der Skala, Kartenausschnitt mit ganzer Route, Routenvergleich ohne seitliches Scrollen und die Skala am Beamer.
+Browserprüfung: zehn Ansichten bei 15 Breiten von 390 bis 1920 px ohne seitliches Scrollen, dazu die Darstellung ohne Internet.
+Belege: 48 Bildpaare in `docs/images/vorher_nachher` (links vorher, rechts nachher). Alle zwölf Bilder der README neu.
+Gates: ruff, mypy grün. pytest: 338 bestanden (300 im schnellen Lauf, 38 im Browser).
+Fachliche Prüfung durch ein Gruppenmitglied und Probe am echten Beamer: offen.
+
+## Bahnlinien im Schienennetz (28.12.2026)
+Auftrag: Die gestrichelten Bögen der Bahn irritieren. Bahnverlauf aus offenen Daten holen, nicht nur für die 11 Strecken der Beispieldaten, sondern für alle Orte in Deutschland.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_Bahnnetz`, 250 Dateien, alle SHA-256 gegen die Originale geprüft.
+Umsetzung: Schienennetz einmal über die Overpass-API geladen (159 MB) und auf 1,1 MB verkleinert (`scripts/make_rail_network.py`). Die Wegsuche läuft in der App (`src/tk/rail_network.py`), ohne Schlüssel und Internet. Einzelabrufe schieden aus: zu viele Ortspaare, und der öffentliche Server von OpenRailRouting ist nur zum Testen gedacht. BRouter brach die Anfragen ab.
+Regeln der Suche: Hauptstrecken mit Oberleitung zuerst, Schnellfahrstrecken und Nebenbahnen mit Aufschlag, kein spitzes Abbiegen an Weichen.
+Prüfung: 11 Bahnstrecken gegen OpenRailRouting, Abweichung der Länge höchstens 8 %, meist unter 4 %. Von 10.329 PLZ-Orten haben 14 keine Strecke (ab Vergleichsort Stralsund und Stuttgart geprüft), fast alle auf Inseln oder am Rand der Eifel. Dort bleibt der Bogen.
+Grenze: möglicher Weg, nicht die echte Trasse eines Güterzugs. So steht es in der Legende und in einer neuen Frage auf /info. Kennzahlen unverändert.
+Zwischenfall: Beim Anlegen des Moduls wurde `src/tk/rail.py` (Bahnprüfung) kurz überschrieben und sofort aus der Sicherung wiederhergestellt, SHA-256 identisch.
+Tests: neu `tests/test_rail_network.py` mit 7 Tests, kein bestehender angepasst.
+Gates: ruff, mypy grün. pytest: 345 bestanden (307 im schnellen Lauf, 38 im Browser).
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Planer und Ergebnis als Übersicht (28.12.2026)
+Auftrag: Planer und Ergebnis kompakter und leichter bedienbar, im Stil der Startseite, mit Luft und trotzdem gutem Überblick. Vorbild: Horizon UI (Figma Community, dunkles Main Dashboard), nur Raster und Abstände, keine Farben, keine Seitenleiste.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_Dashboard`, 340 Dateien, alle SHA-256 gegen die Originale geprüft.
+Planer: ein Bildschirm statt zwei Schritte. Links Sendungen, rechts Regeln, unten eine Hauptaktion. Fehlerhafte Zeilen stehen jetzt über der Eingabe. Die Regel "genau ein Schritt je Bildschirm" ist in `CLAUDE.md` und im Design-Skill ersetzt.
+Ergebnis: Kopf in einer Zeile, der Satz zu Kosten und Servicegrad entfällt, weil beide auf den Plankarten stehen. Die Plankarten tragen das Linienschema der Startseite; in niedrigen Fenstern entfällt es zugunsten der Karte.
+Figma: nur gelesen, nichts hochgeladen. Kennzahlen unverändert: Der Vergleich mit der Sicherung zeigt nur Änderungen unter `src/tk/ui`, an Tests und Dokumenten.
+Tests: zwei Tests der Schrittfolge durch drei neue für den Planer ersetzt, der Test der Kernaussage und ein Selektor angepasst.
+Offen: `src/tk/ui/journey.py` wird nur noch von `/vorschau` und `tests/test_journey.py` genutzt. Löschen erst nach Bestätigung.
+Gates: ruff, mypy grün. pytest: 346 bestanden (307 im schnellen Lauf, 39 im Browser). taste-skill und impeccable nicht ausgeführt.
+Fachliche Prüfung durch ein Gruppenmitglied und Probe am echten Beamer: offen.
+
+## Ergebnis als Dashboard (28.12.2026)
+Auftrag: Tab Ergebnis als echtes Dashboard nach Horizon UI (dunkles Main Dashboard), im Stil der Startseite, übersichtlich und kompakt. Nachträge der Gruppe: Bereiche in einer Seitenleiste, alle Pläne einfach aufgelistet und selbst modellierbar, alles eine Stufe kleiner mit mehr Luft, kein Orange.
+Vorgehen: zwei Entwürfe mit echten Zahlen, Umbau erst nach Freigabe des zweiten.
+Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_Dashboard_Reiter`, 345 Dateien, alle SHA-256 gegen die Originale geprüft.
+Umsetzung: neu `src/tk/ui/dashboard.py`, `results_page.py` neu aufgebaut. Karte, Touren, Straße und Sendungen liegen in eigenen Bereichen, Suche, Filter, Routenvergleich und Export bleiben. Start und Planer führen jetzt auf die Übersicht statt auf die Karte.
+Eigener Plan: zwei Regler (A01, A09), gerechnet mit dem vorhandenen Rechenkern, der Planer bleibt unverändert.
+Geänderte Regeln in `CLAUDE.md` und Design-Skill: kein Orange und kein Gelb auf Ergebnis, kleinste Schrift dort 13 bis 14 px statt 14 bis 16 px, Seitenleiste statt Tabs, Kacheln statt Plankarten (Abweichung 9 in `tk-overrides.css`).
+Figma: ein Screenshot gelesen, nichts hochgeladen. Kennzahlen unverändert: Der Vergleich mit der Sicherung zeigt keine Änderung am Rechenkern.
+Tests: neu `tests/test_dashboard.py` und sechs Browsertests, fünf Browsertests an den neuen Aufbau angepasst, einer entfallen (kurze Plankarten auf dem Telefon). Im Snapshot der Kartenlinien änderte sich nur die Farbe.
+Gates: ruff, mypy grün. pytest: 361 bestanden (317 im schnellen Lauf, 44 im Browser). taste-skill und impeccable nicht ausgeführt.
+Offen: Lesbarkeit der kleineren Schrift am echten Beamer. `src/tk/ui/journey.py` wird nur noch von `/vorschau` genutzt, Löschen erst nach Bestätigung.
+Fachliche Prüfung durch ein Gruppenmitglied: offen.
+
+## Startseite, Planer und einfacheres Dashboard (28.12.2026)
+Auftrag: Startseite kleiner, mit besserem Scroll-Fluss und besserer Vorschau, Hero bleibt; Planer im Stil des Dashboards; Farben angepasst; Ergebnis nur nach dem Planer erreichbar; im Dashboard nur, was wichtig ist.
+Vorgehen: Entwurf in einer Kopie, Umbau nach Freigabe. Sicherung: `~/tourklima_Sicherungen/2026-12-28_vor_Startseite_Planer`, 357 Dateien, alle SHA-256 geprüft.
+Startseite: Bildfolge, die dem Scrollen folgt, und eine bedienbare Vorschau mit Zahlen der Beispieldaten (neu `src/tk/ui/landing_preview.py`, gerechnet mit dem vorhandenen Rechenkern).
+Planer: zwei Schritte in der Seitenleiste. `/ergebnis` leitet in den Planer, bis dort "Ergebnis zeigen" gewählt wurde.
+Befund: Der Regler "Bahn darf länger brauchen" stellte A05 (Zusatzlaufzeit) statt A06 (zulässige Verspätung) ein. Ab 3 Tagen fiel die Bahn deshalb ganz weg. Jetzt stellt er A06 ein; A05 und A07 stehen unter Weitere Regeln. Schließen die Regeln die Bahn aus, nennt der Planer den Grund. Standardwerte unverändert.
+Dashboard: vier statt sechs Bereiche. Vergleich ist kein eigener Eintrag mehr (liegt unten auf der Übersicht), Straße gegen Luftlinie liegt hinter Karte, Darstellung. Der Plan-Umschalter fehlt auf Touren und Straße, wo er nichts ändert. Entfallen: Diagramm "Anteil Bahn und Lkw" und die Kartenansicht "Vorher" (gleich dem Plan Einzelversand). Quelle und Prüfung stehen in der Sendungsliste nur, wenn sie Zeilen unterscheiden.
+Geänderte Regeln in `CLAUDE.md` und Design-Skill: kein Orange auf Start und im Planer, Startseite darf Beispieldaten zeigen, Planer mit zwei Schritten, kein helles Feld (Abweichung 10 in `tk-overrides.css`).
+Tests: Browsertests an den Weg über den Planer angepasst, neu unter anderem für Zugang zum Ergebnis, zulässige Verspätung, Vorschau und Straßenprüfung. Der Vergleich mit der Sicherung zeigt keine Änderung am Rechenkern.
+Gates: ruff, mypy grün. pytest: 365 bestanden (317 im schnellen Lauf, 48 im Browser). taste-skill und impeccable nicht ausgeführt.
+Offen: Lesbarkeit am echten Beamer. `src/tk/ui/journey.py` weiter ungenutzt, Löschen erst nach Bestätigung. Fachliche Prüfung durch ein Gruppenmitglied.
+
+## GitHub-Repository aktualisiert (29.12.2026)
+
+Auftrag: "update https://github.com/wnk8/Transportoptimierung.git"
+
+Umsetzung: Projektstand mit Dashboard, Startseite und Planer übertragen. Excel-Mappen, Referenz-CSVs, Routen-Cache und `.env` bleiben lokal; `.gitignore` schließt jetzt auch die CSVs in `data/reference/v11` aus. README an den Planer mit zwei Schritten angepasst. `test_sankey_counts_every_shipment_once` läuft nur noch mit vorhandener Excel, wie die Nachbartests.
+
+Offen: Pastellfarben und neue Abstände sind ein Entwurf und nicht enthalten.

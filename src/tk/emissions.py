@@ -41,7 +41,8 @@ def co2_tkm(tkm: float, vehicle: Vehicle) -> float:
     r"""Kontrollrechnung (Register K2.9, Input AJ, Touren AG): :math:`E_{tkm} = tkm \cdot g_r / 1000`.
 
     Quelle: GLEC Framework v3.2, Intensitäten je Fahrzeugklasse (Assumptions B3),
-    Sekundärquelle, Primärverifikation ausstehend. Dient der Plausibilität, nicht dem Ergebnis.
+    S. 100 (Van) und S. 101, Tabelle 8 (docs/Annahmen.md, Abschnitt 2.1).
+    Dient der Plausibilität, nicht dem Ergebnis.
     """
     return tkm * vehicle.g_tkm / 1000
 

@@ -27,8 +27,9 @@ def test_no_defaults_in_code() -> None:
 
 def test_all_parameter_ids_present(params: Assumptions) -> None:
     ids = {m.id for m in params.meta.values()}
-    for pid in [f"A{i:02d}" for i in range(1, 15)] + ["I01", "I02", "I03", "B3.5", "B3.6"]:
+    for pid in [f"A{i:02d}" for i in range(1, 15) if i != 10] + ["I01", "I02", "I03", "B3.5", "B3.6"]:
         assert pid in ids, pid
+    assert "A10" not in ids  # dropped in v13, the number stays free
     for field, meta in params.meta.items():
         assert meta.zelle.startswith("Assumptions!"), field
         assert meta.unit or meta.id.startswith("B1"), field
@@ -52,6 +53,6 @@ def test_cockpit_parameters_match_excel(params: Assumptions, expected: dict[str,
     assert params.a02_vnl_km == cockpit["A02"]
     assert params.a05_zusatz_tage == cockpit["A05"]
     assert params.a08_kosten_tol == cockpit["A08"]
-    assert params.a10_umweg == cockpit["A10"]
+    assert params.i01_strassenfaktor == cockpit["I01"]
     assert params.c01_bahn_faktor == cockpit["C01"]
     assert params.c02_vnl_faktor == cockpit["C02"]

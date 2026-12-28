@@ -17,7 +17,7 @@ from tk import costs, emissions
 from tk.bundling import assign_groups, build_tours
 from tk.excelfn import fold, roundup0, to_number
 from tk.models import Assumptions, Result, ShipmentRow, Tour, TourLine
-from tk.routing import nearest_neighbor_order
+from tk.stops import StopLoad, stop_loads
 from tk.vehicle import pick_vehicle
 
 COMPARISON_NOTE = "Vergleichsrechnung, nicht Teil der Excel"
@@ -220,9 +220,54 @@ class RelationDetail:
     beispiel_sendung: ShipmentRow | None = None
 
 
+def shipment_mode(row: ShipmentRow, scenario: str) -> str:
+    """Wie die Sendung im Szenario fährt: Bahn, Sammeltour oder Lkw einzeln."""
+    if scenario == "M3" and row.bahn == "Ja":
+        return "Bahn"
+    if scenario != "Ist" and row.bahn != "Ja" and row.tour_gebuendelt == 1 and row.buendelbar == 1:
+        return "Sammeltour"
+    return "Lkw einzeln"
+
+
+def shipment_values(row: ShipmentRow, scenario: str) -> tuple[float, float]:
+    """CO₂e (Fzg-km) und Kosten einer Sendung im Szenario; M2 führt Bahn-Sendungen wie im Einzelversand."""
+    if scenario == "Ist" or (scenario == "M2" and row.bahn == "Ja"):
+        return row.co2_ist_fzgkm or 0.0, row.kosten_ist or 0.0
+    return row.co2_plan_fzgkm or 0.0, row.kosten_plan or 0.0
+
+
+def relation_index(result: Result) -> dict[str, list[ShipmentRow]]:
+    """Gültige Sendungen je Relation (gefalteter Schlüssel), einmal je Ergebnis gebildet."""
+    index: dict[str, list[ShipmentRow]] | None = result.memo.get(("relation_index",))
+    if index is None:
+        index = defaultdict(list)
+        for r in result.valid_rows:
+            index[fold(r.relation or "")].append(r)
+        index = dict(index)
+        result.memo[("relation_index",)] = index
+    return index
+
+
 def relation_rows(result: Result, key: str) -> list[ShipmentRow]:
-    k = fold(key)
-    return [r for r in result.valid_rows if fold(r.relation or "") == k]
+    return relation_index(result).get(fold(key), [])
+
+
+def _line_shares(result: Result) -> dict[int, float]:
+    """Anteil je Sendung an ihrer Tour (Touren AM), Schlüssel ist die Eingabeposition."""
+    shares: dict[int, float] | None = result.memo.get(("line_shares",))
+    if shares is None:
+        shares = {line.input_pos: line.anteil for line in result.tour_lines}
+        result.memo[("line_shares",)] = shares
+    return shares
+
+
+def _positions(result: Result) -> dict[int, int]:
+    """Eingabeposition je Zeile, Schlüssel ist die Objekt-ID der Zeile."""
+    pos: dict[int, int] | None = result.memo.get(("positions",))
+    if pos is None:
+        pos = {id(r): i for i, r in enumerate(result.rows, start=1)}
+        result.memo[("positions",)] = pos
+    return pos
 
 
 def relation_detail(result: Result, key: str, scenario: str) -> RelationDetail:
@@ -232,15 +277,18 @@ def relation_detail(result: Result, key: str, scenario: str) -> RelationDetail:
     Einzelfahrten (Input AX bis BC). Plan M2: wie M3, Bahn-Sendungen aber im Ist.
     Fahrten im Plan: Bahn 0, Sammeltour anteilig nach tkm, Einzelfahrt wie Ist.
     """
+    known: RelationDetail | None = result.memo.get(("relation_detail", fold(key), scenario))
+    if known is not None:
+        return known
     rows = relation_rows(result, key)
     tours_by_nr = {t.tour_nr: t for t in result.tours}
     rail = [r for r in rows if r.bahn == "Ja"] if scenario == "M3" else []
     bundled = [r for r in rows if r.bahn == "Nein" and r.buendelbar == 1 and r.tour_gebuendelt == 1]
     if scenario == "Ist":
         bundled = []
-    single = [r for r in rows if r not in rail and r not in bundled]
-    line_share = {line.input_pos: line.anteil for line in result.tour_lines}
-    pos = {id(r): i + 1 for i, r in enumerate(result.rows)}
+    planned = {id(r) for r in rail} | {id(r) for r in bundled}
+    single = [r for r in rows if id(r) not in planned]
+    line_share, pos = _line_shares(result), _positions(result)
 
     def plan_side() -> SideValues:
         trips = float(sum(r.fahrzeuge_n or 0 for r in single)) + math.fsum(
@@ -274,10 +322,12 @@ def relation_detail(result: Result, key: str, scenario: str) -> RelationDetail:
         if rail:
             parts.append(f"{len(rail)} auf die Bahn (Lkw nur im Vor- und Nachlauf)")
         if bundled:
-            parts.append(f"{len(bundled)} in {len(tours)} Sammeltour(en)")
+            parts.append(
+                f"{len(bundled)} in {len(tours)} {'Sammeltour' if len(tours) == 1 else 'Sammeltouren'}"
+            )
         if single:
             parts.append(f"{len(single)} bleiben Einzelfahrt")
-    return RelationDetail(
+    detail = RelationDetail(
         key=key,
         start=head.start_label or "" if head else "",
         ziel=head.ziel_label or "(ohne Ziel)" if head else "",
@@ -295,6 +345,8 @@ def relation_detail(result: Result, key: str, scenario: str) -> RelationDetail:
         zusammenfassung="; ".join(parts) + ".",
         beispiel_sendung=max(rows, key=lambda r: to_number(r.shipment.gewicht_kg)) if rows else None,
     )
+    result.memo[("relation_detail", fold(key), scenario)] = detail
+    return detail
 
 
 @dataclass(slots=True)
@@ -341,13 +393,6 @@ def road_vs_air(
     total = math.fsum(x.strasse_km or 0.0 for x in routed) / math.fsum(x.luftlinie_km for x in routed)
     median = statistics.median(x.faktor or 0.0 for x in routed)
     return rows, total, median
-
-
-def relation_index(result: Result) -> dict[str, list[ShipmentRow]]:
-    out: dict[str, list[ShipmentRow]] = defaultdict(list)
-    for r in result.valid_rows:
-        out[fold(r.relation or "")].append(r)
-    return out
 
 
 @dataclass(slots=True)
@@ -495,9 +540,10 @@ class BundleTotals:
 @dataclass(slots=True)
 class CustomTour:
     tour: Tour
-    stopps: list[tuple[str, float, float]]
-    """Start, dann Ziele (Name, Breite, Länge) in der Reihenfolge "nächster Nachbar" (Darstellung)."""
-    sendungen_je_ziel: dict[str, int]
+    start: tuple[str, float | None, float | None]
+    """Startort: Name, Breite, Länge (``None``: Koordinaten unbekannt)."""
+    stopps: tuple[StopLoad, ...]
+    """Stopps in der Reihenfolge der Tourbildung (nächstes Ziel zuerst, wie Excel v13)."""
     tage: list[int]
     """Versanddaten (Excel-Serienzahl) der Sendungen der Tour."""
 
@@ -526,7 +572,7 @@ def custom_bundle(
 
     Kopien der Sendungen der gewählten Relationen durchlaufen dieselbe Tourbildung wie M2
     (:func:`assign_groups`, :func:`build_tours`: Next-Fit je Gruppe, Tour-km
-    :math:`d_{\max}(1 + A_{10}(s-1))`, Entscheidung K2.15). Gruppe = Tag (``fenster_tage = 0``)
+    als Summe der Teilstrecken K2.14, Entscheidung K2.15). Gruppe = Tag (``fenster_tage = 0``)
     oder Block von :math:`w+1` Tagen, je Startort. Sendungen, die die Bahnprüfung bestehen, fahren
     in M3 Bahn und sind nie bündelbar (wie Excel). Verschiebung je Sendung einer gebündelten Tour:
     letzter Versandtag der Tour minus eigener Versandtag. Das Ergebnis der Excel bleibt unverändert.
@@ -536,7 +582,7 @@ def custom_bundle(
     originals = [r for r in result.valid_rows if fold(r.relation or "") in wanted]
     rows = copy.deepcopy(originals)
     assign_groups(rows, fenster_tage)
-    lines, tours = build_tours(rows, params, result.c04)
+    lines, tours = build_tours(rows, params, result.c04, result.db)
     by_pos = {line.input_pos: line for line in lines}
     trips = km = co2 = cost = 0.0
     for i, row in enumerate(rows, start=1):
@@ -567,31 +613,22 @@ def custom_bundle(
         math.fsum(a.co2_kg for a in autos),
         math.fsum(a.kosten_eur for a in autos),
     )
-    members: dict[int, list[ShipmentRow]] = defaultdict(list)
+    members: dict[int, list[TourLine]] = defaultdict(list)
     for line in lines:
-        members[line.tour_nr].append(rows[line.input_pos - 1])
+        members[line.tour_nr].append(line)
     shifts: list[int] = []
     custom: list[CustomTour] = []
     for tour in sorted(tours, key=lambda t: (-t.gebuendelt, -t.sendungen, t.tour_nr)):
         ms = members[tour.tour_nr]
-        days = [m.datum_serial or 0 for m in ms]
+        days = [rows[m.input_pos - 1].datum_serial or 0 for m in ms]
         if tour.gebuendelt:
             shifts += [max(days) - d for d in days]
-        head = ms[0]
-        per_stop: dict[str, int] = defaultdict(int)
-        coords: dict[str, tuple[float, float]] = {}
-        for m in ms:
-            label = m.ziel_label or ""
-            per_stop[label] += 1
-            if m.ziel_lat is not None and m.ziel_lon is not None:
-                coords.setdefault(label, (m.ziel_lat, m.ziel_lon))
-        start = (head.start_lat or 0.0, head.start_lon or 0.0)
-        order = nearest_neighbor_order(start, list(coords.items()))
+        head = rows[ms[0].input_pos - 1]
         custom.append(
             CustomTour(
                 tour=tour,
-                stopps=[(head.start_label or "", *start), *[(n, p[0], p[1]) for n, p in order]],
-                sendungen_je_ziel=dict(per_stop),
+                start=(head.start_label or "", head.start_lat, head.start_lon),
+                stopps=stop_loads(ms, params.vehicles[tour.fahrzeug_rang - 1]),
                 tage=days,
             )
         )
@@ -611,7 +648,7 @@ def custom_bundle(
         startorte=sorted({r.start_label or "" for r in rows}),
         erklaerung=(
             f"Eigene Gruppe: nur die gewählten Relationen, Gruppe {rule} und Startort, "
-            "Next-Fit in das größte Fahrzeug, Tour-km = längste Distanz × (1 + A10 × (Stopps − 1)), "
+            "Next-Fit in das größte Fahrzeug, nächstes Ziel zuerst, Tour-km = Summe der Teilstrecken, "
             "Bündelung nur wenn K2.15 erfüllt. Automatisch: Ergebnis der Excel für dieselben Sendungen "
             "(Sammeltouren anteilig nach tkm, auch mit Sendungen anderer Relationen). "
             f"{COMPARISON_NOTE}."

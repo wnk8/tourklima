@@ -26,8 +26,8 @@ def tornado_chart(screening: Screening, target: str) -> dict[str, Any]:
     return {
         "animation": False,
         "textStyle": {"fontFamily": FONT, "color": TOKENS["text"]},
-        "legend": {"top": 0, "right": 0, "textStyle": {"color": TOKENS["muted"]}},
-        "grid": {"left": 260, "right": 24, "top": 32, "bottom": 28},
+        "legend": {"top": 0, "right": 0, "textStyle": {"color": TOKENS["text-soft"], "fontSize": 14}},
+        "grid": {"left": 360, "right": 24, "top": 32, "bottom": 28},
         "tooltip": {
             "trigger": "axis",
             "axisPointer": {"type": "shadow"},
@@ -35,14 +35,14 @@ def tornado_chart(screening: Screening, target: str) -> dict[str, Any]:
         },
         "xAxis": {
             "type": "value",
-            "axisLabel": {"color": TOKENS["muted"]},
+            "axisLabel": {"color": TOKENS["text-soft"], "fontSize": 14, "hideOverlap": True},
             "splitLine": {"lineStyle": {"color": TOKENS["line"]}},
         },
         "yAxis": {
             "type": "category",
             "inverse": True,
             "data": labels,
-            "axisLabel": {"color": TOKENS["text"], "width": 250, "overflow": "truncate"},
+            "axisLabel": {"color": TOKENS["text"], "fontSize": 14, "width": 350, "overflow": "break"},
             "axisTick": {"show": False},
         },
         "series": [
@@ -59,6 +59,23 @@ def tornado_chart(screening: Screening, target: str) -> dict[str, Any]:
                 "data": [round(e.sigma, 6) for e in rows],
                 "itemStyle": {"color": TOKENS["line-strong"], "borderRadius": [0, 3, 3, 0]},
                 "barMaxWidth": 14,
+            },
+        ],
+        # Phone: smaller name column, so the bars stay visible.
+        "media": [
+            {
+                "query": {"maxWidth": 520},
+                "option": {
+                    "grid": {"left": 164},
+                    "yAxis": {"axisLabel": {"width": 156, "overflow": "truncate", "fontSize": 13}},
+                },
+            },
+            # Without this default the phone layout stays once a chart started small in a hidden tab.
+            {
+                "option": {
+                    "grid": {"left": 360},
+                    "yAxis": {"axisLabel": {"width": 350, "overflow": "break", "fontSize": 14}},
+                }
             },
         ],
     }
@@ -81,7 +98,7 @@ class MorrisPanel:
         ).classes("tk-label")
         with ui.row().classes("w-full items-center gap-4 flex-wrap"):
             ui.toggle(TARGETS, value=self.target, on_change=lambda e: self._set_target(e.value)).props(
-                "dense no-caps unelevated toggle-color=dark"
+                "dense no-caps unelevated toggle-color=dark toggle-text-color=ink text-color=dark"
             )
             self.button = ui.button("Für den aktuellen Stand neu rechnen", on_click=self.recompute).props(
                 "outline no-caps color=dark"

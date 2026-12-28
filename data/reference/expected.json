@@ -1,12 +1,12 @@
 {
- "quelle_datei": "Thema1_Transportkonzept_v11_Beispieldaten.xlsx",
+ "quelle_datei": "Thema1_Transportkonzept_v13_Beispieldaten.xlsx",
  "zellbezuege": {
   "kennzahlen": "Overview & Results!C10:L12",
   "cockpit": "Input!D3:R9",
   "abgeleitet": "Assumptions!D49:D53",
   "touren": "Overview & Results!C193:C195",
-  "pruefungen": "Overview & Results!B142:F161",
-  "gesamtstatus": "Overview & Results!C162"
+  "pruefungen": "Overview & Results!B142:F162",
+  "gesamtstatus": "Overview & Results!C163"
  },
  "anzahl_sendungen": 2266,
  "kennzahlen": {
@@ -23,26 +23,26 @@
    "servicegrad": 1
   },
   "M2": {
-   "co2_fzgkm_kg": 255084.07334494492,
-   "delta_co2_fzgkm": -0.16890181270755533,
-   "co2_tkm_kg": 181826.32837095848,
-   "delta_co2_tkm": -0.23377282523864074,
-   "kosten_eur": 631813.8703504605,
-   "delta_kosten": -0.24945269891685073,
-   "lkw_km": 583221.0135951992,
-   "delta_lkw_km": -0.2824170489047053,
+   "co2_fzgkm_kg": 262822.057398845,
+   "delta_co2_fzgkm": -0.1436904208861709,
+   "co2_tkm_kg": 216393.48745728837,
+   "delta_co2_tkm": -0.08810472049526064,
+   "kosten_eur": 691035.3940710505,
+   "delta_kosten": -0.17910198824019952,
+   "lkw_km": 663079.1509420001,
+   "delta_lkw_km": -0.1841612650243516,
    "bahn_sendungen": 0,
    "servicegrad": 1
   },
   "M3": {
-   "co2_fzgkm_kg": 143296.6665626406,
-   "delta_co2_fzgkm": -0.5331202051795187,
-   "co2_tkm_kg": 96792.78152466952,
-   "delta_co2_tkm": -0.5921093485777784,
-   "kosten_eur": 631813.870350461,
-   "delta_kosten": -0.24945269891685018,
-   "lkw_km": 262563.02675719967,
-   "delta_lkw_km": -0.6769479370650457,
+   "co2_fzgkm_kg": 151034.65061654072,
+   "delta_co2_fzgkm": -0.5079088133581341,
+   "co2_tkm_kg": 131359.94061099956,
+   "delta_co2_tkm": -0.44644124383439765,
+   "kosten_eur": 691035.394071051,
+   "delta_kosten": -0.17910198824019885,
+   "lkw_km": 342421.1641040006,
+   "delta_lkw_km": -0.5786921531846918,
    "bahn_sendungen": 551,
    "servicegrad": 0.7568402471315092
   }
@@ -53,7 +53,7 @@
   "C01": 10.8,
   "C02": 335,
   "A05": 1,
-  "A10": 0.2,
+  "I01": 1.22,
   "A08": 0.1
  },
  "cockpit": {
@@ -64,16 +64,16 @@
   "Lkw-km ungeplant": 812757.6229409996,
   "Lkw-Fahrzeuge ungeplant": 2266,
   "davon auf Bahn": 551,
-  "CO₂e geplant, Fzg-km (kg)": 143296.6665626406,
-  "CO₂e geplant, tkm (kg)": 96792.78152466952,
-  "Kosten geplant (€)": 631813.870350461,
-  "Lkw-km geplant": 262563.02675719967,
-  "Lkw-Fahrzeuge geplant": 545,
+  "CO₂e geplant, Fzg-km (kg)": 151034.65061654072,
+  "CO₂e geplant, tkm (kg)": 131359.94061099956,
+  "Kosten geplant (€)": 691035.394071051,
+  "Lkw-km geplant": 342421.1641040006,
+  "Lkw-Fahrzeuge geplant": 1008,
   "Servicegrad (ohne Verzögerung)": 0.7568402471315092,
-  "Δ CO₂e Fzg-km": -0.5331202051795187,
-  "Δ CO₂e tkm": -0.5921093485777784,
-  "Δ Kosten": -0.24945269891685018,
-  "Δ Lkw-km": -0.6769479370650457,
+  "Δ CO₂e Fzg-km": -0.5079088133581341,
+  "Δ CO₂e tkm": -0.44644124383439765,
+  "Δ Kosten": -0.17910198824019885,
+  "Δ Lkw-km": -0.5786921531846918,
   "Status": "Plan zulässig"
  },
  "abgeleitet": {
@@ -83,9 +83,9 @@
   "C04": 0.6465268596132498,
   "C05": 2266
  },
- "touren_gesamt": 428,
- "touren_gebuendelt": 318,
- "sendungen_in_gebuendelten_touren": 1488,
+ "touren_gesamt": 949,
+ "touren_gebuendelt": 402,
+ "sendungen_in_gebuendelten_touren": 1109,
  "pruefungen": [
   {
    "nr": 1,
@@ -112,7 +112,7 @@
    "nr": 4,
    "name": "4 Plan nicht mehr Fahrzeuge als Einzelversand",
    "soll": 2266,
-   "ist": 545,
+   "ist": 1008,
    "status": "OK"
   },
   {
@@ -124,35 +124,35 @@
   },
   {
    "nr": 6,
-   "name": "6 Ist-CO₂e nach Startort = Abschnitt 1",
+   "name": "6 CO₂e Einzelversand nach Startort = Abschnitt 1",
    "soll": 306924.1122712094,
    "ist": 306924.1122712074,
    "status": "OK"
   },
   {
    "nr": 7,
-   "name": "7 Ist-CO₂e nach Fahrzeug = Abschnitt 1",
+   "name": "7 CO₂e Einzelversand nach Fahrzeug = Abschnitt 1",
    "soll": 306924.1122712094,
    "ist": 306924.1122712084,
    "status": "OK"
   },
   {
    "nr": 8,
-   "name": "8 Ist-CO₂e nach Auslastungsklasse = Abschnitt 1",
+   "name": "8 CO₂e Einzelversand nach Auslastungsklasse = Abschnitt 1",
    "soll": 306924.1122712094,
    "ist": 306924.11227120715,
    "status": "OK"
   },
   {
    "nr": 9,
-   "name": "9 Ist-CO₂e nach Engpass = Abschnitt 1",
+   "name": "9 CO₂e Einzelversand nach Engpass = Abschnitt 1",
    "soll": 306924.1122712094,
    "ist": 306924.1122712073,
    "status": "OK"
   },
   {
    "nr": 10,
-   "name": "10 Ist-CO₂e nach Monat = Abschnitt 1",
+   "name": "10 CO₂e Einzelversand nach Monat = Abschnitt 1",
    "soll": 306924.1122712094,
    "ist": 306924.1122712069,
    "status": "OK"
@@ -160,8 +160,8 @@
   {
    "nr": 11,
    "name": "11 Plan-CO₂e nach Verkehrsträger = Abschnitt 1",
-   "soll": 143296.6665626406,
-   "ist": 143296.66656264075,
+   "soll": 151034.65061654072,
+   "ist": 151034.6506165408,
    "status": "OK"
   },
   {
@@ -180,9 +180,9 @@
   },
   {
    "nr": 14,
-   "name": "14 Plausibilität: CO₂e Plan nicht höher als Ist",
+   "name": "14 Plausibilität: CO₂e Plan nicht höher als Einzelversand",
    "soll": 306924.1122712094,
-   "ist": 143296.6665626406,
+   "ist": 151034.65061654072,
    "status": "OK"
   },
   {
@@ -223,6 +223,13 @@
   {
    "nr": 20,
    "name": "20 Dashboard vollständig mit dem Modell verbunden",
+   "soll": 0,
+   "ist": 0,
+   "status": "OK"
+  },
+  {
+   "nr": 21,
+   "name": "21 Tourstrecke = Summe der Teilstrecken",
    "soll": 0,
    "ist": 0,
    "status": "OK"

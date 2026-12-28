@@ -6,14 +6,14 @@ from pathlib import Path
 
 import openpyxl
 
-from tests.conftest import ROOT, needs_excel
+from tests.conftest import needs_excel
 from tests.refdata import model_and_result
 from tk.export import to_csv, to_xlsx_bytes, write_into_template
 from tk.inputs import parse_csv_bytes, parse_text, parse_xlsx
 from tk.scenarios import calculate, workbook_shipments
-from tk.workbook import load_workbook_data
+from tk.workbook import TEMPLATE_WORKBOOK, load_workbook_data
 
-TEMPLATE = ROOT / "data" / "excel" / "Thema1_Transportkonzept_v11.xlsx"
+TEMPLATE = TEMPLATE_WORKBOOK
 
 
 def test_parse_pasted_excel_rows() -> None:

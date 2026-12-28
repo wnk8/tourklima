@@ -22,9 +22,9 @@ from tk.ui.map_view import (
     diff_specs,
     line_specs,
     nodes,
+    relation_scene,
     relations,
     svg_network,
-    view_for,
 )
 from tk.ui.theme import START_COLORS
 
@@ -128,9 +128,22 @@ def test_svg_fallback_contains_nodes_and_edges() -> None:
     assert svg.startswith("<svg") and svg.count("<polyline") >= 45 and "Hamburg" in svg
 
 
-def test_view_for_germany() -> None:
-    center, zoom = view_for([[47.9, 6.7], [53.6, 14.3]])
-    assert 49 < center[0] < 52 and 5 <= zoom <= 7
+@needs_excel
+def test_relation_scene_modes() -> None:
+    _, result = model_and_result()
+    before = relation_scene(result, "M3", "vorher", None, "start", None, {})
+    after = relation_scene(result, "M3", "nachher", None, "start", None, {})
+    assert before.name == "vorher" and after.name == "nachher"
+    assert not any(line.geometry.startswith("bahn:") for line in before.lines)
+    assert any(line.geometry.startswith("bahn:") for line in after.lines)
+    key = after.lines[0].key
+    for mode in ("vorher", "nachher", "diff"):
+        marked = relation_scene(result, "M3", mode, None, "start", None, {key: START_COLORS[0]})
+        assert max(marked.lines, key=lambda line: line.order).key == key, "gewählte Relation liegt oben"
+    box = after.bounds()
+    assert box is not None
+    (west, south), (east, north) = box
+    assert 5 < west < east < 16 and 47 < south < north < 55
 
 
 def _free_port() -> int:
@@ -145,7 +158,7 @@ def test_app_starts_and_serves_pages() -> None:
     port = _free_port()
     # NiceGUI switches to its test mode when it sees pytest variables; start it as a normal server.
     base = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST")}
-    env = {**base, "PYTHONPATH": "src", "TK_PORT": str(port), "TK_DEMO_MODE": "1"}
+    env = {**base, "PYTHONPATH": "src", "TK_PORT": str(port)}
     proc = subprocess.Popen([sys.executable, "-m", "tk.ui.app"], cwd=ROOT, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # fmt: skip
     try:
@@ -158,7 +171,7 @@ def test_app_starts_and_serves_pages() -> None:
                 time.sleep(0.5)
         else:
             pytest.fail("App startet nicht")
-        assert "Transportkonzept" in body
+        assert "Jetzt testen" in body
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/vorschau", timeout=5) as r:
             assert r.status == 200
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/tk-fonts/Inter-Regular.woff2", timeout=5) as r:

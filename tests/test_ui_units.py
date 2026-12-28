@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -21,3 +23,14 @@ def test_known_values() -> None:
 def test_round_trip_exact(n: int) -> None:
     value = n / 10_000
     assert from_display(to_display(value, "Anteil"), "Anteil") == value
+
+
+def test_period_names_months_and_year() -> None:
+    from tk.excelfn import date_to_serial
+    from tk.ui.app import period
+
+    jan, feb, next_year = (date_to_serial(dt.date(*d)) for d in ((2025, 1, 7), (2025, 2, 1), (2026, 3, 1)))
+    assert period([]) == ("offen", "")
+    assert period([jan]) == ("Jan", "2025")
+    assert period([feb, jan]) == ("Jan bis Feb", "2025")
+    assert period([jan, next_year]) == ("01.25 bis 03.26", "")

@@ -100,6 +100,17 @@ def test_option_chart_is_percent_of_ist() -> None:
 
 
 @needs_excel
+def test_chart_titles_are_light_on_the_dark_ground() -> None:
+    """ECharts zeichnet Titel ohne eigene Farbe dunkel; auf dem dunklen Grund wären sie unsichtbar."""
+    from tk.ui.route_compare import options_chart, sankey_chart
+    from tk.ui.theme import TOKENS
+
+    _, result = model_and_result()
+    for chart in (options_chart([], "co2_kg"), sankey_chart(result, "M3", [])):
+        assert chart["title"]["textStyle"]["color"] == TOKENS["text"]
+
+
+@needs_excel
 def test_sankey_counts_every_shipment_once() -> None:
     from tk.ui.route_compare import sankey_chart
 

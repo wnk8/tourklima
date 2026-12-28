@@ -26,8 +26,9 @@ from tk.agent.provider import (
 )
 from tk.agent.tools import TOOL_SPECS, AgentContext, call_tool
 from tk.agent.trace import Trace
+from tk.workbook import MODEL_VERSION
 
-SYSTEM_PROMPT = """Du bist der Assistent des Transportplanungs-Werkzeugs (Excel-Modell v11, Python-Port).
+SYSTEM_PROMPT = f"""Du bist der Assistent des Transportplanungs-Werkzeugs (Excel-Modell {MODEL_VERSION}, Python-Port).
 Regeln:
 1. Du rechnest nie selbst. Jede Zahl in deiner Antwort stammt wörtlich aus einer Werkzeugausgabe.
 2. Übernimm Sendungen nur mit Werten, die im Text stehen. Fehlt ein Pflichtfeld (Datum, Start, Gewicht,
@@ -132,6 +133,8 @@ class Orchestrator:
         self.retries = retries
         self.wait_s = wait_s
         self.sleep = sleep
+        self.notice = ""
+        """Grund für den Wechsel in den Demo-Modus, für die Oberfläche."""
         self.tools = [ToolSpec(t["name"], t["description"], t["parameters"]) for t in TOOL_SPECS]
 
     def _generate(self, messages: list[Message], trace: Trace, request: str) -> Any:
@@ -147,6 +150,14 @@ class Orchestrator:
                     raise
                 self.provider = self.fallback(request)
                 trace.add("Hinweis", "Demo-Modus", {}, "Wechsel nach wiederholtem Ratenlimit")
+                return self.provider.generate(SYSTEM_PROMPT, messages, self.tools)
+            except ProviderUnavailable as exc:
+                # Retrying cannot help (rejected key, no network): switch to the recorded run and say why.
+                if self.fallback is None:
+                    raise
+                self.notice = str(exc)
+                self.provider = self.fallback(request)
+                trace.add("Hinweis", "Demo-Modus", {}, self.notice)
                 return self.provider.generate(SYSTEM_PROMPT, messages, self.tools)
         raise ProviderUnavailable("keine Antwort")
 

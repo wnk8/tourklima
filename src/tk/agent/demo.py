@@ -105,7 +105,7 @@ CASES: dict[str, dict[str, object]] = {
 
 NO_CASE = (
     "Demo-Modus: Für diese Anfrage gibt es keinen aufgezeichneten Ablauf. Vorbereitete Fälle: "
-    "Einzelsendung, Bündelung, Bahnfall. Für freie Anfragen `GEMINI_API_KEY` in `.env` setzen."
+    "Einzelsendung, Bündelung, Bahnfall."
 )
 
 

@@ -1,4 +1,4 @@
-"""Die 20 Prüfungen aus Overview & Results (Abschnitt 5, Zeilen 142 bis 161) und der Gesamtstatus (C162).
+"""Die 21 Prüfungen aus Overview & Results (Abschnitt 5, Zeilen 142 bis 162) und der Gesamtstatus (C163).
 
 Jede Prüfung vergleicht Sollwert und Istwert. Status "OK", "Fehler" oder bei den
 Plausibilitätsprüfungen 14 und 18 "Hinweis". Toleranz der Summenabgleiche 0,005 wie in Excel.
@@ -15,7 +15,7 @@ from tk.excelfn import fold, to_number
 from tk.models import Assumptions, CheckResult, Result, ShipmentRow, TourLine
 
 TOLERANCE = 0.005
-"""Toleranz der Summenabgleiche (Overview F142:F161)."""
+"""Toleranz der Summenabgleiche (Overview F142:F162)."""
 
 DESCRIPTIONS: dict[int, tuple[str, str]] = {
     1: (
@@ -39,16 +39,25 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
         "Voraussetzung der Rangregel: Paletten und Nutzlast steigen von klein nach groß.",
     ),
     6: (
-        "Ist-CO₂e nach Startort = Abschnitt 1",
-        "Σ CO₂e der Startorttabelle = Ist-CO₂e im Methodenvergleich.",
+        "CO₂e Einzelversand nach Startort = Abschnitt 1",
+        "Σ CO₂e der Startorttabelle = CO₂e Einzelversand im Methodenvergleich.",
     ),
     7: (
-        "Ist-CO₂e nach Fahrzeug = Abschnitt 1",
-        "Σ CO₂e der Fahrzeugtabelle = Ist-CO₂e im Methodenvergleich.",
+        "CO₂e Einzelversand nach Fahrzeug = Abschnitt 1",
+        "Σ CO₂e der Fahrzeugtabelle = CO₂e Einzelversand im Methodenvergleich.",
     ),
-    8: ("Ist-CO₂e nach Auslastungsklasse = Abschnitt 1", "Die fünf Klassen umfassen alle Sendungen."),
-    9: ("Ist-CO₂e nach Engpass = Abschnitt 1", "Σ CO₂e der Engpasstabelle = Ist-CO₂e im Methodenvergleich."),
-    10: ("Ist-CO₂e nach Monat = Abschnitt 1", "Σ CO₂e der Monatstabelle = Ist-CO₂e im Methodenvergleich."),
+    8: (
+        "CO₂e Einzelversand nach Auslastungsklasse = Abschnitt 1",
+        "Die fünf Klassen umfassen alle Sendungen.",
+    ),
+    9: (
+        "CO₂e Einzelversand nach Engpass = Abschnitt 1",
+        "Σ CO₂e der Engpasstabelle = CO₂e Einzelversand im Methodenvergleich.",
+    ),
+    10: (
+        "CO₂e Einzelversand nach Monat = Abschnitt 1",
+        "Σ CO₂e der Monatstabelle = CO₂e Einzelversand im Methodenvergleich.",
+    ),
     11: ("Plan-CO₂e nach Verkehrsträger = Abschnitt 1", "Σ CO₂e Lkw und Bahn im Plan = CO₂e der Methode 3."),
     12: (
         "Transportleistung nach Zielort = Eingabe",
@@ -59,8 +68,8 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
         "Modellkosten x C04 treffen die Σ der eingegebenen Fracht.",
     ),
     14: (
-        "Plausibilität: CO₂e Plan nicht höher als Ist",
-        "Hinweis, kein Rechenfehler: Liegt der Plan über dem Ist, sind Parameter zu prüfen.",
+        "Plausibilität: CO₂e Plan nicht höher als Einzelversand",
+        "Hinweis, kein Rechenfehler: Liegt der Plan über dem Einzelversand, sind Parameter zu prüfen.",
     ),
     15: (
         "Kein Fahrzeug einer Tour überladen",
@@ -82,6 +91,10 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
     20: (
         "Dashboard vollständig mit dem Modell verbunden",
         "Kernwerte der Kennzahlenleiste gegenüber einer unabhängigen Rechnung. Muss 0 sein.",
+    ),
+    21: (
+        "Tourstrecke = Summe der Teilstrecken",
+        "Touren, deren Strecke von der Nachrechnung aus den Koordinaten abweicht oder länger ist als alle Direktfahrten ihrer Sendungen zusammen. Muss 0 sein.",
     ),
 }
 
@@ -108,7 +121,6 @@ def invalid_parameters(p: Assumptions) -> int:
         p.a07_bahn_aufschlag,
         p.a08_kosten_tol,
         p.a09_schwelle,
-        p.a10_umweg,
         p.a11_alpha,
         p.a14_kg_je_palette,
         p.i01_strassenfaktor,
@@ -118,7 +130,7 @@ def invalid_parameters(p: Assumptions) -> int:
     count = sum(1 for x in numbers if not math.isfinite(x))
     count += int(p.a01_bahn_grenze_km <= 0) + int(p.a14_kg_je_palette <= 0) + int(p.a02_vnl_km < 0)
     count += int(p.a05_zusatz_tage < 0) + int(p.a06_max_tage < 0) + int(p.a07_bahn_aufschlag < 0)
-    count += int(p.a08_kosten_tol < 0) + int(p.a10_umweg < 0)
+    count += int(p.a08_kosten_tol < 0)
     count += int(p.a09_schwelle <= 0 or p.a09_schwelle > 1) + int(p.a11_alpha < 0 or p.a11_alpha > 1)
     for v in p.vehicles:
         count += int(v.paletten <= 0) + int(v.nutzlast_kg <= 0)
@@ -166,7 +178,7 @@ def _dashboard_mismatch(result: Result, p: Assumptions) -> int:
 
 
 def run_checks(result: Result, p: Assumptions) -> list[CheckResult]:
-    """Alle 20 Prüfungen in der Reihenfolge von Overview & Results Abschnitt 5."""
+    """Alle 21 Prüfungen in der Reihenfolge von Overview & Results Abschnitt 5."""
     ok = result.valid_rows
     ist = result.kpis["Ist"]
     m3 = result.kpis["M3"]
@@ -209,11 +221,12 @@ def run_checks(result: Result, p: Assumptions) -> list[CheckResult]:
         _check(18, 0, sum(r.plausibel or 0 for r in ok), "hint"),
         _check(19, 0, _error_values(result.rows, result.tour_lines, result)),
         _check(20, 0, _dashboard_mismatch(result, p)),
+        _check(21, 0, sum(t.strecke_abweichung for t in result.tours)),
     ]
 
 
 def overall_status(checks: list[CheckResult], n_valid: int) -> str:
-    """Gesamtstatus (Overview C162)."""
+    """Gesamtstatus (Overview C163)."""
     if checks[15].status == "Fehler":
         return "Parameter ungültig, siehe Prüfung 16"
     errors = sum(1 for c in checks if c.status == "Fehler")

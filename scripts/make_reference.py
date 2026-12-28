@@ -1,13 +1,13 @@
-"""Generate the reference data from the stored values of the Excel model v11.
+"""Generate the reference data from the stored values of the Excel model v13.
 
-Reads ``data/excel/Thema1_Transportkonzept_v11_Beispieldaten.xlsx`` with openpyxl in
+Reads ``data/excel/Thema1_Transportkonzept_v13_Beispieldaten.xlsx`` with openpyxl in
 read-only mode (``data_only=True``: stored values, no formulas). The workbook is never saved.
 
 Outputs in ``data/reference/``:
 
 * ``expected.json``      key figures (Overview section 1, cockpit, Assumptions C01..C05, status)
 * ``sendungen_ref.csv``  sheet Input, rows 14.., columns A..BK, header from row 12
-* ``touren_ref.csv``     sheet Touren, rows 14.., columns A..AT, header from row 12
+* ``touren_ref.csv``     sheet Touren, rows 14.., columns A..BB, header from row 12
 * ``routen_ref.csv``     sheet Routen, rows 14..313, columns A..U, header from row 12
 * ``snapshot.json``      sensitivity table (Overview section 6, base case plus 13 scenarios)
 
@@ -26,8 +26,9 @@ from typing import Any
 import openpyxl
 from openpyxl.utils import column_index_from_string, get_column_letter
 
+from tk.workbook import DEFAULT_WORKBOOK
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_WORKBOOK = ROOT / "data" / "excel" / "Thema1_Transportkonzept_v11_Beispieldaten.xlsx"
 OUT = ROOT / "data" / "reference"
 
 # Cell references (sheet 'Overview & Results', section 1 "Methodenvergleich", rows 10..12)
@@ -45,7 +46,7 @@ OVERVIEW_COLS = {
     "servicegrad": "L",
 }
 # Cockpit on sheet Input: parameters D3:D9, key figures J3:J8, N3:N8, R3:R8 (labels in G, K, O)
-COCKPIT_PARAMS = {"D3": "A01", "D4": "A02", "D5": "C01", "D6": "C02", "D7": "A05", "D8": "A10", "D9": "A08"}
+COCKPIT_PARAMS = {"D3": "A01", "D4": "A02", "D5": "C01", "D6": "C02", "D7": "A05", "D8": "I01", "D9": "A08"}
 COCKPIT_VALUE_COLS = (("G", "J"), ("K", "N"), ("O", "R"))
 # Assumptions section C1: C01..C05 in D49:D53
 ASSUMPTIONS_DERIVED = {"C01": "D49", "C02": "D50", "C03": "D51", "C04": "D52", "C05": "D53"}
@@ -55,9 +56,9 @@ TOUR_CELLS = {
     "touren_gebuendelt": "C194",
     "sendungen_in_gebuendelten_touren": "C195",
 }
-# Overview section 5: checks in rows 142..161 (B name, C target, D actual, E diff, F status), total C162
-CHECK_ROWS = range(142, 162)
-STATUS_CELL = "C162"
+# Overview section 5: checks in rows 142..162 (B name, C target, D actual, E diff, F status), total C163
+CHECK_ROWS = range(142, 163)
+STATUS_CELL = "C163"
 # Overview section 6: sensitivity rows 166..179 (B name, C parameter, D..J values)
 SNAPSHOT_ROWS = range(166, 180)
 SNAPSHOT_COLS = {
@@ -72,7 +73,7 @@ SNAPSHOT_COLS = {
 # Data blocks: (sheet, header row, first data row, last data row, last column)
 BLOCKS = {
     "sendungen_ref.csv": ("Input", 12, 14, 2513, "BK"),
-    "touren_ref.csv": ("Touren", 12, 14, 2513, "AT"),
+    "touren_ref.csv": ("Touren", 12, 14, 2513, "BB"),
     "routen_ref.csv": ("Routen", 12, 14, 313, "U"),
 }
 
@@ -125,8 +126,8 @@ def build_expected(wb: Any, source_name: str) -> dict[str, Any]:
             "cockpit": "Input!D3:R9",
             "abgeleitet": "Assumptions!D49:D53",
             "touren": "Overview & Results!C193:C195",
-            "pruefungen": "Overview & Results!B142:F161",
-            "gesamtstatus": "Overview & Results!C162",
+            "pruefungen": "Overview & Results!B142:F162",
+            "gesamtstatus": "Overview & Results!C163",
         },
         "anzahl_sendungen": _cell(ass, "D53"),
         "kennzahlen": kennzahlen,
@@ -181,38 +182,23 @@ def write_block(wb: Any, name: str) -> int:
     return count
 
 
-def compare_with_package(expected: dict[str, Any]) -> list[str]:
-    """Compare against section 2.5 of docs/Gesamtpaket.md (rounded values)."""
+def compare_with_changelog(expected: dict[str, Any]) -> list[str]:
+    """Compare against the rounded key figures in 02_Excel-Modell/Aenderungen_v13.md."""
     doc = {
-        "Ist": {
-            "co2_fzgkm_kg": 306924.11,
-            "co2_tkm_kg": 237300.81,
-            "kosten_eur": 841804.20,
-            "lkw_km": 812757.62,
-        },
-        "M2": {
-            "co2_fzgkm_kg": 255084.07,
-            "co2_tkm_kg": 181826.33,
-            "kosten_eur": 631813.87,
-            "lkw_km": 583221.01,
-        },
-        "M3": {
-            "co2_fzgkm_kg": 143296.67,
-            "co2_tkm_kg": 96792.78,
-            "kosten_eur": 631813.87,
-            "lkw_km": 262563.03,
-            "bahn_sendungen": 551,
-        },
+        "Ist": {"co2_fzgkm_kg": 306924, "kosten_eur": 841804, "lkw_km": 812758},
+        "M2": {"co2_fzgkm_kg": 262822, "kosten_eur": 691035, "lkw_km": 663079},
+        "M3": {"co2_fzgkm_kg": 151035, "kosten_eur": 691035, "lkw_km": 342421, "bahn_sendungen": 551},
     }
     issues = []
     for scen, values in doc.items():
         for key, want in values.items():
             got = expected["kennzahlen"][scen][key]
-            if abs(got - want) > 0.006:
-                issues.append(f"{scen}.{key}: Excel {got} vs Gesamtpaket {want}")
-    for key, want in {"touren_gesamt": 428, "touren_gebuendelt": 318}.items():
+            if abs(got - want) > 0.51:
+                issues.append(f"{scen}.{key}: Excel {got} vs Aenderungen_v13 {want}")
+    counts = {"touren_gesamt": 949, "touren_gebuendelt": 402, "sendungen_in_gebuendelten_touren": 1109}
+    for key, want in counts.items():
         if expected[key] != want:
-            issues.append(f"{key}: Excel {expected[key]} vs Gesamtpaket {want}")
+            issues.append(f"{key}: Excel {expected[key]} vs Aenderungen_v13 {want}")
     if expected["gesamtstatus"] != "Alle Prüfungen bestanden":
         issues.append(f"gesamtstatus: {expected['gesamtstatus']}")
     return issues
@@ -248,8 +234,8 @@ def main() -> int:
     print(f"  Touren {expected['touren_gesamt']}, gebündelt {expected['touren_gebuendelt']}")
     print(f"  C04 {expected['abgeleitet']['C04']}, Status: {expected['gesamtstatus']}")
     print(f"Zeilen: {counts}, Snapshot-Szenarien: {len(snapshot['szenarien'])}")
-    issues = compare_with_package(expected)
-    print("Abgleich mit Gesamtpaket 2.5:", "OK" if not issues else "ABWEICHUNG")
+    issues = compare_with_changelog(expected)
+    print("Abgleich mit Aenderungen_v13.md:", "OK" if not issues else "ABWEICHUNG")
     for issue in issues:
         print("  " + issue)
     return 1 if issues else 0

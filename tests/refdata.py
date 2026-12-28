@@ -36,7 +36,7 @@ def model_and_result() -> tuple[Model, Result]:
 
 
 def same(want: str, got: Any, rel: float = 1e-9) -> bool:
-    """Compare a raw reference text with a Python value (relative tolerance for numbers)."""
+    """Compare a raw reference text with a Python value: integers exactly, floats with relative tolerance."""
     if got is None:
         return want == ""
     if isinstance(got, str):
@@ -47,6 +47,8 @@ def same(want: str, got: Any, rel: float = 1e-9) -> bool:
         number = float(want)
     except ValueError:
         return date_to_serial(dt.date.fromisoformat(want)) == got
+    if isinstance(got, int):
+        return number == got  # a relative tolerance would hide errors in 13-digit keys
     return number == got or math.isclose(number, float(got), rel_tol=rel, abs_tol=1e-9)
 
 

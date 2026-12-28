@@ -1,1 +1,1 @@
-"""Rechenkern des Transportplanungs-Artefakts (Port des Excel-Modells v11)."""
+"""Rechenkern des Transportplanungs-Artefakts (Port des Excel-Modells, Version in ``tk.workbook``)."""

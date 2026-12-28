@@ -56,12 +56,18 @@ def test_route_colors_at_least_3(color: str) -> None:
     assert contrast(color, TOKENS["surface"]) >= 3.0
 
 
+@pytest.mark.parametrize("color", SELECTION_COLORS)
+def test_chip_text_on_route_colors(color: str) -> None:
+    """Chips der gewählten Routen: dunkle Schrift (Quasar-Farbe "ink") auf der Routenfarbe."""
+    assert contrast(TOKENS["brand-on"], color) >= 4.5
+
+
 def test_documented_values() -> None:
     """Die in tk-overrides.css und im Skill genannten Werte sind gerundet korrekt."""
-    assert round(contrast(TOKENS["text"], TOKENS["surface"]), 1) == 12.6
-    assert round(contrast(TOKENS["text-soft"], TOKENS["surface"]), 1) == 9.3
-    assert round(contrast(TOKENS["muted"], TOKENS["bg"]), 1) == 5.7
-    assert round(contrast(TOKENS["brand-on"], TOKENS["brand"]), 1) == 6.1  # navy on tangerine
-    assert round(contrast(TOKENS["accent"], TOKENS["surface"]), 1) == 12.6
-    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 5.6
-    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 5.3
+    assert round(contrast(TOKENS["text"], TOKENS["surface"]), 1) == 16.8
+    assert round(contrast(TOKENS["text-soft"], TOKENS["surface"]), 1) == 9.9
+    assert round(contrast(TOKENS["muted"], TOKENS["bg"]), 1) == 7.4
+    assert round(contrast(TOKENS["brand-on"], TOKENS["brand"]), 1) == 8.8  # near-black on tangerine
+    assert round(contrast(TOKENS["accent"], TOKENS["surface"]), 1) == 16.8
+    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 7.8
+    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 7.4

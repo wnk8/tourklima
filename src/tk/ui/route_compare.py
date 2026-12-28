@@ -17,11 +17,15 @@ from tk.excelfn import fold, serial_to_date
 from tk.models import Assumptions, Result, Tour
 from tk.ui import components
 from tk.ui import format as fmt
-from tk.ui.map_view import RelationView, draw_tour, relations, short_name, start_colors
+from tk.ui.map_canvas import MapCanvas
+from tk.ui.map_view import RelationView, relations, short_name, start_colors, tour_scene
+from tk.ui.stop_table import stop_table_html
 from tk.ui.theme import FONT_BODY, MAP_LINES, SELECTION_COLORS, TOKENS
 
 MAX_ROUTES = len(SELECTION_COLORS)
 FONT = FONT_BODY
+CHART_TITLE = {"color": TOKENS["text"], "fontSize": 16, "fontWeight": 600}
+"""Titel im Diagramm: ECharts setzt ihn sonst dunkel auf den dunklen Grund."""
 
 OUTCOMES: tuple[tuple[str, str], ...] = (
     ("Lkw einzeln", TOKENS["muted"]),
@@ -75,16 +79,21 @@ def options_chart(series: list[tuple[str, str, RouteOptions]], metric: str) -> d
             "symbol": "none",
             "silent": True,
             "data": [{"xAxis": 100}],
-            "label": {"formatter": "Ist", "color": TOKENS["muted"], "position": "insideEndTop"},
+            "label": {"formatter": "Ist", "color": TOKENS["text-soft"], "fontSize": 14, "position": "start"},
             "lineStyle": {"color": TOKENS["muted"], "type": "dashed"},
         }
     unit = "CO₂e" if metric == "co2_kg" else "Kosten"
     return {
         "animation": False,
         "textStyle": {"fontFamily": FONT, "color": TOKENS["text"]},
-        "title": {"text": f"{unit} in % von Ist", "textStyle": {"fontSize": 13, "fontWeight": 600}},
-        "legend": {"top": 0, "right": 0, "textStyle": {"color": TOKENS["muted"]}},
-        "grid": {"left": 170, "right": 24, "top": 48, "bottom": 28},
+        "title": {"text": f"{unit} in % von Ist", "top": 0, "left": 0, "textStyle": CHART_TITLE},
+        "legend": {
+            "type": "scroll",
+            "top": 30,
+            "left": 0,
+            "textStyle": {"color": TOKENS["text-soft"], "fontSize": 14},
+        },
+        "grid": {"left": 176, "right": 28, "top": 88, "bottom": 32},
         "tooltip": {
             "trigger": "axis",
             "axisPointer": {"type": "shadow"},
@@ -92,18 +101,40 @@ def options_chart(series: list[tuple[str, str, RouteOptions]], metric: str) -> d
         },
         "xAxis": {
             "type": "value",
-            "axisLabel": {":formatter": "v => v.toLocaleString('de-DE') + ' %'", "color": TOKENS["muted"]},
+            "axisLabel": {
+                ":formatter": "v => v.toLocaleString('de-DE') + ' %'",
+                "color": TOKENS["text-soft"],
+                "fontSize": 14,
+                "hideOverlap": True,
+            },
             "splitLine": {"lineStyle": {"color": TOKENS["line"]}},
         },
         "yAxis": {
             "type": "category",
             "inverse": True,
             "data": names,
-            "axisLabel": {"color": TOKENS["text"]},
+            "axisLabel": {"color": TOKENS["text"], "fontSize": 14},
             "axisLine": {"lineStyle": {"color": TOKENS["line-strong"]}},
             "axisTick": {"show": False},
         },
         "series": data,
+        # Phone: the names take two lines, so the bars keep most of the width.
+        "media": [
+            {
+                "query": {"maxWidth": 520},
+                "option": {
+                    "grid": {"left": 124},
+                    "yAxis": {"axisLabel": {"width": 116, "overflow": "break", "fontSize": 13}},
+                },
+            },
+            # Without this default the phone layout stays once a chart started small in a hidden tab.
+            {
+                "option": {
+                    "grid": {"left": 176},
+                    "yAxis": {"axisLabel": {"width": 168, "overflow": "break", "fontSize": 14}},
+                }
+            },
+        ],
     }
 
 
@@ -131,12 +162,12 @@ def sankey_chart(result: Result, scenario: str, sources: list[tuple[str, str, li
     return {
         "animation": False,
         "textStyle": {"fontFamily": FONT, "color": TOKENS["text"]},
-        "title": {"text": "Verbleib der Sendungen", "textStyle": {"fontSize": 13, "fontWeight": 600}},
+        "title": {"text": "Verbleib der Sendungen", "top": 0, "left": 0, "textStyle": CHART_TITLE},
         "tooltip": {"trigger": "item", ":valueFormatter": "v => v.toLocaleString('de-DE') + ' Sendungen'"},
         "series": [
             {
                 "type": "sankey",
-                "top": 36,
+                "top": 40,
                 "bottom": 8,
                 "left": 8,
                 "right": 120,
@@ -145,7 +176,7 @@ def sankey_chart(result: Result, scenario: str, sources: list[tuple[str, str, li
                 "data": nodes,
                 "links": links,
                 "lineStyle": {"color": "target", "opacity": 0.35},
-                "label": {"color": TOKENS["text"], "fontSize": 12},
+                "label": {"color": TOKENS["text"], "fontSize": 14},
                 "emphasis": {"focus": "adjacency"},
             }
         ],
@@ -167,7 +198,6 @@ class RouteCompare:
         self.bundle_mode = "auto"
         self.window_mode = "tag"
         self.window_days = 2
-        self._tour_layers: list[object] = []
         self.result: Result | None = None
         self.scenario = "M3"
         self.params: Assumptions | None = None
@@ -178,7 +208,7 @@ class RouteCompare:
             with ui.row().classes("w-full items-baseline justify-between"):
                 ui.label("Routen vergleichen").classes("tk-section")
                 ui.label(
-                    "Bis zu acht Routen wählen oder eine Linie in der Karte anklicken. Die Farbe einer Route ist "
+                    "Bis zu acht Routen wählen, hier oder im Detail einer Relation. Die Farbe einer Route ist "
                     "in Karte, Diagramm und Tabelle gleich."
                 ).classes("tk-label")
             with ui.row().classes("w-full items-center gap-2"):
@@ -187,10 +217,10 @@ class RouteCompare:
                         {}, multiple=True, with_input=True, label="Route hinzufügen", on_change=self._picked
                     )
                     .props("dense outlined clearable hide-selected")
-                    .style("min-width:320px")
+                    .style("width:min(360px, 100%)")
                 )
                 ui.button("Auswahl leeren", on_click=lambda: self.set_keys([])).props(
-                    "flat dense no-caps color=primary"
+                    "flat dense no-caps color=dark"
                 )
             self.chips = ui.row().classes("w-full gap-2 flex-wrap")
             self.body = ui.column().classes("w-full gap-4")
@@ -253,9 +283,9 @@ class RouteCompare:
                     route_label(by_key[fold(key)]),
                     removable=True,
                     color=colors[key],
-                    text_color="white",
+                    text_color="ink",
                     on_value_change=lambda e, k=key: None if e.value else self.toggle(k),
-                ).props("dense")
+                )
         self.body.clear()
         with self.body:
             if not self.keys:
@@ -273,12 +303,8 @@ class RouteCompare:
             series = [
                 (route_label(by_key[fold(k)]), colors[k], route_options(result, k, params)) for k in self.keys
             ]
-            height = 120 + 20 * len(series[0][2].optionen) * max(1, len(series)) ** 0.5
-            with (
-                ui.element("div")
-                .classes("w-full tk-two-col")
-                .style("display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px")
-            ):
+            height = 160 + 20 * len(series[0][2].optionen) * max(1, len(series)) ** 0.5
+            with ui.element("div").classes("tk-two-col"):
                 for metric in ("co2_kg", "kosten_eur"):
                     ui.echart(options_chart(series, metric)).classes("w-full").style(f"height:{height:.0f}px")
             for label, color, opts in series:
@@ -315,7 +341,7 @@ class RouteCompare:
                     {"auto": f"Automatisch ({scenario})", "eigen": "Eigene Gruppe"},
                     value=self.bundle_mode,
                     on_change=lambda e: self._set_bundle(mode=e.value),
-                ).props("dense no-caps unelevated toggle-color=dark")
+                ).props("dense no-caps unelevated toggle-color=dark toggle-text-color=ink text-color=dark")
             if self.bundle_mode == "auto":
                 tours = self._bundle_tours(result)
                 bundled = [t for t in tours if t.gebuendelt]
@@ -329,7 +355,7 @@ class RouteCompare:
                     with ui.row().classes("gap-1 flex-wrap"):
                         for t in items:
                             ui.button(
-                                f"Tour {t.tour_nr}: {t.sendungen} Sendungen, {t.fahrzeug}",
+                                f"Tour {t.tour_nr}: {fmt.count(t.sendungen, 'Sendung', 'Sendungen')}, {t.fahrzeug}",
                                 on_click=lambda _e, n=t.tour_nr: self.on_tour(n),
                             ).props("outline dense no-caps color=dark")
 
@@ -358,7 +384,7 @@ class RouteCompare:
                 {"tag": "Gleicher Tag", "fenster": "Zeitfenster"},
                 value=self.window_mode,
                 on_change=lambda e: self._set_bundle(window=e.value),
-            ).props("dense no-caps unelevated toggle-color=dark")
+            ).props("dense no-caps unelevated toggle-color=dark toggle-text-color=ink text-color=dark")
             if self.window_mode == "fenster":
                 ui.slider(
                     min=1,
@@ -412,26 +438,21 @@ class RouteCompare:
             components.empty_state("Keine Tour erfüllt die Bündelungsbedingungen (K2.15).")
             return
         options = {
-            i: f"Tour {i + 1}: {short_name(t.tour.start)}, {t.tour.sendungen} Sendungen, {t.tour.stopps} Stopps, "
+            i: f"Tour {i + 1}: {short_name(t.tour.start)}, {fmt.count(t.tour.sendungen, 'Sendung', 'Sendungen')}, {t.tour.stopps} Stopps, "
             f"{t.tour.fahrzeug}"
             for i, t in enumerate(tours)
         }
         ui.select(
             options, value=0, label="Eigene Tour ansehen", on_change=lambda e: show(int(e.value))
-        ).props("dense outlined").style("min-width:360px")
+        ).props("dense outlined").style("width:min(460px, 100%)")
         with ui.row().classes("w-full items-start gap-4 no-wrap tk-two-col"):
-            with ui.column().classes("flex-1 min-w-0 gap-1"):
-                tour_map = ui.leaflet(center=(49.5, 9.0), zoom=6).classes("w-full").style("height:380px")
+            with ui.element("div").classes("tk-map-frame is-small flex-1 min-w-0"):
+                tour_map = MapCanvas("Karte: eigene Tour")
             side = ui.column().classes("gap-2").style("width:380px;flex-shrink:0")
 
         def show(i: int) -> None:
-            for layer in self._tour_layers:
-                tour_map.remove_layer(layer)  # type: ignore[arg-type]
             t = tours[i]
-            points = [(lat, lon) for _, lat, lon in t.stopps]
-            labels = [name for name, _, _ in t.stopps]
-            per_stop = {fold(k): v for k, v in t.sendungen_je_ziel.items()}
-            self._tour_layers = draw_tour(tour_map, points, labels, per_stop, None)
+            tour_map.show(tour_scene(t.start, t.stopps, None, f"eigen{i}"), fit=True)
             side.clear()
             with side:
                 ui.label(f"Eigene Tour {i + 1}").classes("tk-section")
@@ -446,8 +467,8 @@ class RouteCompare:
                     f"längste Einzelstrecke; CO₂e {fmt.with_unit(t.tour.co2, 'kg', 1)} statt "
                     f"{fmt.with_unit(t.tour.co2_einzel, 'kg', 1)} einzeln."
                 ).classes("tk-label")
+                ui.html(stop_table_html(t.start[0], t.stopps), sanitize=False).classes("w-full")
 
-        self._tour_layers = []
         show(0)
 
     def _table(self, label: str, color: str, opts: RouteOptions) -> None:
@@ -475,9 +496,9 @@ class RouteCompare:
                     f'border-radius:6px;background:{color}"></span>'
                 )
                 ui.label(label).classes("tk-section")
-                ui.label(f"{opts.sendungen} Sendungen, Ø {fmt.with_unit(opts.distanz_km, 'km', 1)}").classes(
-                    "tk-label"
-                )
+                ui.label(
+                    f"{fmt.count(opts.sendungen, 'Sendung', 'Sendungen')}, Ø {fmt.with_unit(opts.distanz_km, 'km', 1)}"
+                ).classes("tk-label")
             cols = [
                 ("v", "Variante", "left"), ("f", "Lkw-Fahrten", "right"), ("km", "Lkw-km", "right"),
                 ("co2", "CO₂e kg", "right"), ("k", "Kosten €", "right"), ("s", "Servicegrad", "right"),

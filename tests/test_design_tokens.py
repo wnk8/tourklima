@@ -31,9 +31,9 @@ def test_typeui_skills_present() -> None:
 def test_package_values_win_where_not_overridden() -> None:
     tokens = theme.design_tokens()
     assert theme.TOKENS["bg"] == tokens["bg"].upper()
-    assert theme.TOKENS["text"] == "#1F2B4D"  # navy ink (deviation 5)
-    assert theme.TOKENS["brand"] == "#F7941D"  # tangerine, fill of the one primary action (deviation 5)
-    assert theme.TOKENS["accent"] != theme.TOKENS["brand"]  # reduction green, not the brand brown
+    assert theme.TOKENS["text"] == "#FFFFFF"  # white on near-black (deviation 7)
+    assert theme.TOKENS["brand"] == "#F7941D"  # tangerine, fill of the one primary action (deviation 7)
+    assert theme.TOKENS["accent"] != theme.TOKENS["brand"]  # tangerine is a fill, never an accent text
 
 
 def test_every_override_reference_resolves() -> None:
@@ -42,6 +42,18 @@ def test_every_override_reference_resolves() -> None:
     for name, value in overrides.items():
         ref = theme._VAR.match(value)
         assert ref is None or ref.group(1) in package, name
+
+
+def test_font_sizes_come_from_the_type_scale() -> None:
+    """Kleine Schrift nur über Tokens: feste Größen unter 15 px wären am Beamer nicht lesbar."""
+    small = re.compile(r"font(?:-size)?:[^;]*?\b(?:[0-9]|1[0-4])(?:\.\d+)?px")
+    offenders = [
+        f"{path.name}:{n}"
+        for path in sorted(UI.glob("*.py"))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if small.search(re.sub(r"clamp\([^)]*\)", "", line))
+    ]
+    assert offenders == []
 
 
 def test_no_hex_colours_in_ui_code() -> None:

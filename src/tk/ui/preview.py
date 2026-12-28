@@ -11,8 +11,9 @@ from nicegui import ui
 
 from tk.ui import components
 from tk.ui import format as fmt
+from tk.ui.brand import BRAND
 from tk.ui.journey import Journey, stage_states
-from tk.ui.layout import nav, page_head
+from tk.ui.layout import WIZARD_STEPS, nav, page_head
 from tk.ui.state import base_data
 from tk.ui.theme import MAP_LINES, STATUS_STYLES, TOKENS, ScenarioToggle, apply_theme, status_chip
 
@@ -25,7 +26,7 @@ def preview_page() -> None:
     apply_theme()
     nav("/vorschau")
     with ui.column().classes("tk-page w-full gap-4"):
-        page_head("Design-System TourKlima")
+        page_head(f"Design-System {BRAND}")
 
         _heading("Farbtokens")
         with ui.row().classes("gap-3 flex-wrap"):
@@ -34,10 +35,10 @@ def preview_page() -> None:
                     ui.element("div").classes("tk-card flex flex-col gap-1").style("width:150px;padding:12px")
                 ):
                     ui.element("div").style(
-                        f"height:36px;border-radius:8px;background:{value};box-shadow:var(--elev-ring)"
+                        f"height:36px;border-radius:var(--radius-sm);background:{value};box-shadow:var(--elev-ring)"
                     )
                     ui.label(f"--{name}").classes("tk-label")
-                    ui.label(value).classes("tk-num").style("font-size:12px")
+                    ui.label(value).classes("tk-num").style("font-size:var(--text-xs)")
 
         _heading("Kartenlinien")
         with ui.row().classes("gap-6 flex-wrap"):
@@ -57,22 +58,22 @@ def preview_page() -> None:
         with ui.element("div").classes("tk-card flex flex-col gap-3"):
             ui.label("Weniger Fahrten.").classes("tk-land-title")
             ui.label("Woher kommen deine Sendungen?").classes("tk-stage-title")
-            ui.label("Kartentitel in Serif").classes("tk-col-title")
+            ui.label("Kartentitel").classes("tk-col-title")
             ui.label("Fließtext 17 px in Inter, Zeilenhöhe 1,62.").classes("tk-prose")
             ui.label("Beschriftung 13 px").classes("tk-label")
             ui.label("306.924 kg").classes("tk-stat-value")
 
         _heading("Schaltflächen")
         with ui.row().classes("items-center gap-3 flex-wrap"):
-            ui.button("Weiter", on_click=lambda: None).props("unelevated no-caps color=primary").classes(
-                "tk-cta tk-btn-lg"
-            )
+            ui.button("Weiter", on_click=lambda: None).props(
+                "unelevated no-caps color=primary text-color=ink"
+            ).classes("tk-cta tk-btn-lg")
             ui.button("Zurück", on_click=lambda: None).props("outline no-caps color=dark").classes("tk-back")
             ui.button("Gesperrt", on_click=lambda: None).props(
-                "unelevated no-caps color=primary"
+                "unelevated no-caps color=primary text-color=ink"
             ).set_enabled(False)
             ui.button("Rechnet", on_click=lambda: None).props(
-                "unelevated no-caps color=primary aria-busy=true"
+                "unelevated no-caps color=primary text-color=ink aria-busy=true"
             ).classes("tk-cta is-loading")
             ui.link("Textlink", "/vorschau").classes("tk-link")
 
@@ -91,9 +92,9 @@ def preview_page() -> None:
         _heading("Felder")
         with ui.element("div").classes("tk-grid-3"):
             box, _, _ = components.number_field("Bahn ab", "km", "Standard: 500 km", value=500)
-            box.classes("tk-rule-big")
+            box.classes("tk-rule")
             box, _, _ = components.number_field(
-                "Umweg-Zuschlag", "%", "Geändert, Standard: 20 %", value=40, maximum=100
+                "Auslastungsschwelle", "%", "Geändert, Standard: 50 %", value=40, maximum=100
             )
             box.classes("tk-field--changed")
             _, num, _ = components.number_field("Gewicht", "kg", "", minimum=0, placeholder="z. B. 800")
@@ -117,21 +118,18 @@ def preview_page() -> None:
                     "Servicegrad", fmt.percent(m3.servicegrad, 1, False), None, None, "lavender"
                 )
 
-        _heading("Begleitweg")
-        journey = Journey()
-        for n, (title, status) in enumerate(
-            (("Erledigt", "2.266 Sendungen"), ("Aktiv", ""), ("Gesperrt", "")), start=1
-        ):
-            body, actions = journey.stage(n, title)
-            journey.status[n].set_text(status)
-            with body:
-                ui.label("Inhalt des Abschnitts").classes("tk-card")
-            if n == 2:
-                with actions:
-                    ui.button("Weiter", on_click=lambda: None).props(
-                        "unelevated no-caps color=primary"
-                    ).classes("tk-cta tk-btn-lg")
-        journey.apply(stage_states(1, {1}, steps=3))
+        _heading("Ablauf des Planers")
+        journey = Journey([(n, label) for n, label, _ in WIZARD_STEPS], lambda n: None, level=2)
+        journey.root.style("min-height:0")
+        body, actions = journey.stage(2, "Titel des offenen Schritts")
+        with body:
+            ui.label("Inhalt des Schritts")
+        with actions:
+            ui.button("Weiter", on_click=lambda: None).props(
+                "unelevated no-caps color=primary text-color=ink"
+            ).classes("tk-cta tk-btn-lg")
+        journey.meta[1].set_text("2.266 Sendungen")
+        journey.apply(stage_states(1, {1}, steps=len(WIZARD_STEPS)), open_all=True)
 
         _heading("Zustände")
         with ui.element("div").classes("tk-grid-2"):

@@ -16,12 +16,14 @@ LINE_COLUMNS = {
     "Q": "ladung_kg", "R": "ladung_pal", "S": "tour_nr", "T": "neuer_stopp", "AM": "anteil",
     "AN": "fahrzeuge_plan", "AO": "fahrzeug_plan", "AP": "lkw_km_plan", "AQ": "co2_plan",
     "AR": "co2_plan_tkm", "AS": "kosten_plan", "AT": "fahrzeuge_aggregiert",
+    "AU": "ziel_key", "AV": "ziel_lat", "AW": "ziel_lon", "AX": "weg_relation_km", "AY": "weg_km",
+    "AZ": "teilstrecke_km", "BA": "teilstrecke_pruef_km",
 }  # fmt: skip
 HEAD_COLUMNS = {
     "U": "sendungen", "V": "stopps", "W": "gewicht_kg", "X": "paletten", "Y": "max_distanz_km",
     "Z": "min_auslastung", "AA": "co2_einzel", "AB": "kosten_einzel", "AC": "tkm",
     "AD": "fahrzeug_rang", "AE": "lkw_km", "AF": "co2", "AG": "co2_tkm", "AH": "kosten",
-    "AI": "gebuendelt",
+    "AI": "gebuendelt", "BB": "strecke_abweichung",
 }  # fmt: skip
 ROUTE_COLUMNS = {
     "A": "nr", "B": "input_pos", "C": "start", "D": "ziel", "E": "start_lat", "F": "start_lon",
@@ -47,6 +49,10 @@ def test_tour_lines_match_excel() -> None:
     assert len(ref) == len(result.tour_lines) == 1715
     diffs = _diffs(ref, result.tour_lines, LINE_COLUMNS, "Touren")
     assert not diffs, "\n".join(diffs[:20])
+    by_nr = {t.tour_nr: t for t in result.tours}
+    heads = [by_nr[line.tour_nr] for line in result.tour_lines]
+    diffs = _diffs(ref, heads, {"AJ": "erste_zeile", "AK": "gebuendelt", "AL": "sendungen"}, "Touren")
+    assert not diffs, "\n".join(diffs[:20])
 
 
 def test_tour_heads_match_excel() -> None:
@@ -58,11 +64,11 @@ def test_tour_heads_match_excel() -> None:
 
 
 def test_tour_counts() -> None:
-    """Gate G4: 428 Touren, davon 318 gebündelt, 551 Bahnsendungen."""
+    """Gate G4: 949 Touren, davon 402 gebündelt, 551 Bahnsendungen."""
     _, result = model_and_result()
-    assert len(result.tours) == 428
-    assert sum(t.gebuendelt for t in result.tours) == 318
-    assert sum(t.sendungen for t in result.tours if t.gebuendelt) == 1488
+    assert len(result.tours) == 949
+    assert sum(t.gebuendelt for t in result.tours) == 402
+    assert sum(t.sendungen for t in result.tours if t.gebuendelt) == 1109
     assert sum(1 for r in result.rows if r.bahn == "Ja") == 551
 
 

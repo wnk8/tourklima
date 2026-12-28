@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict
+
+if TYPE_CHECKING:
+    from tk.geo import PlaceDB
 
 CellValue = str | int | float | dt.datetime | dt.date | None
 
@@ -212,6 +215,15 @@ class TourLine:
     ladung_pal: float  # R
     tour_nr: int  # S
     neuer_stopp: int  # T
+    ziel_key: str | None  # AU
+    ziel_lat: float | None  # AV
+    ziel_lon: float | None  # AW
+    weg_relation_km: float | None  # AX (relation table, optional)
+    weg_km: (
+        float | None
+    )  # AY (from the previous stop; None in the first line of a group or without coordinates)
+    teilstrecke_km: float  # AZ (first line of a tour: from the start, otherwise AY)
+    teilstrecke_pruef_km: float  # BA (second calculation for check 21)
     anteil: float = 0.0  # AM
     fahrzeuge_plan: int = 0  # AN
     fahrzeug_plan: str = ""  # AO
@@ -223,7 +235,7 @@ class TourLine:
 
 
 class Tour(BaseModel):
-    """Tourdaten aus der ersten Zeile einer Tour im Blatt Touren (Spalten U bis AI)."""
+    """Tourdaten aus der ersten Zeile einer Tour im Blatt Touren (Spalten U bis AI und BB)."""
 
     tour_nr: int
     gruppe: int
@@ -245,6 +257,7 @@ class Tour(BaseModel):
     co2_tkm: float  # AG
     kosten: float  # AH
     gebuendelt: int  # AI
+    strecke_abweichung: int  # BB (1 = tour distance fails check 21)
     sendungen_ids: tuple[str, ...] = ()
 
 
@@ -294,7 +307,7 @@ class Route(BaseModel):
 
 
 class CheckResult(BaseModel):
-    """Eine der 20 Prüfungen aus Overview & Results Abschnitt 5."""
+    """Eine der 21 Prüfungen aus Overview & Results Abschnitt 5."""
 
     nr: int
     name: str
@@ -317,9 +330,13 @@ class Result:
     c04: float
     n_valid: int
     status: str
+    db: PlaceDB = field(repr=False, compare=False)
+    """Ortsdatenbank des Laufs (Relationstabelle), damit Vergleichsrechnungen dieselben Wege nutzen."""
     overflow_cells: int = 0
     checks: list[CheckResult] = field(default_factory=list)
     gesamtstatus: str = ""
+    memo: dict[tuple[str, ...], Any] = field(default_factory=dict, repr=False, compare=False)
+    """Abgeleitete Sichten (Relationen, Zeilen je Relation), je Ergebnis einmal gebildet."""
 
     @property
     def valid_rows(self) -> list[ShipmentRow]:
@@ -354,7 +371,7 @@ class Vehicle(BaseModel):
 
 
 class Assumptions(BaseModel):
-    """Alle Parameter des Blatts Assumptions (A01 bis A14, B, C2, I01 bis I03).
+    """Alle Parameter des Blatts Assumptions (A01 bis A14 ohne A10, B, C2, I01 bis I03).
 
     Keine Standardwerte im Code: Instanzen entstehen nur über
     :func:`tk.assumptions.load_assumptions` aus der Excel-Mappe.
@@ -371,7 +388,6 @@ class Assumptions(BaseModel):
     a07_bahn_aufschlag: float
     a08_kosten_tol: float
     a09_schwelle: float
-    a10_umweg: float
     a11_alpha: float
     a12_diesel_kg_co2_je_kg: float
     a13_dichte_kg_l: float

@@ -4,7 +4,7 @@ Nicht Teil des Rechenkerns: Die Standardrechnung nutzt Luftlinie mal I01 wie die
 Straßenrouten dienen der Darstellung und der optionalen Variante "Straßen-km" über die
 Relationstabelle (Input X, PLZ_Orte R:T).
 
-Dienst: https://api.openrouteservice.org/v2/directions/driving-hgv/geojson
+Dienst: https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/geojson
 Schlüssel nur aus ``ORS_API_KEY`` (lokal ``.env``). Limits des kostenlosen Standard-Plans laut
 openrouteservice.org (geprüft 20.10.2026): Directions 2.000 je Tag, 40 je Minute. Der Client
 wartet deshalb mindestens 1,6 s zwischen zwei Anfragen und wiederholt bei HTTP 429.
@@ -14,9 +14,12 @@ Routendaten: © openrouteservice.org by HeiGIT, Kartendaten © OpenStreetMap con
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
+import logging
 import math
 import os
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -26,11 +29,14 @@ from typing import Any
 import httpx
 
 from tk.excelfn import fold
+from tk.files import write_atomic
 from tk.models import Result
 from tk.scenarios import Model
+from tk.stops import tour_lines, visits
 from tk.workbook import DATA
 
-ORS_URL = "https://api.openrouteservice.org/v2/directions/{profile}/geojson"
+ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/{profile}/geojson"
+"""api.openrouteservice.org ist seit 24.11.2026 abgeschaltet (HTTP 410); der Schlüssel gilt weiter."""
 PROFILE = "driving-hgv"
 FALLBACK_PROFILE = "driving-car"
 """Rückfall, wenn das Lkw-Netz von ORS keine Route kennt (Fehler 2009, etwa Freiburg, 22.10.2026)."""
@@ -43,6 +49,7 @@ SIMPLIFY_DEG = 0.0005
 """Toleranz der Linienvereinfachung (etwa 50 m); nur Darstellung."""
 
 LatLon = tuple[float, float]
+log = logging.getLogger(__name__)
 
 
 class RoutingUnavailable(RuntimeError):
@@ -168,22 +175,59 @@ class ORSClient:
             if resp.status_code == 404 and any(code in resp.text for code in ('"code":2009', '"code":2010')):
                 raise RouteNotFound(f"keine Route: {resp.text[:160]}")
             if resp.status_code != 200:
-                raise RoutingUnavailable(f"ORS antwortet {resp.status_code}: {resp.text[:200]}")
-            route = parse_ors_geojson(resp.json(), waypoints)
+                raise RoutingUnavailable(_reason(resp))
+            try:
+                route = parse_ors_geojson(resp.json(), waypoints)
+            except (ValueError, KeyError, IndexError, TypeError) as exc:
+                raise RoutingUnavailable("ORS liefert eine unerwartete Antwort") from exc
             route.profile = self.profile
             return route
         raise RoutingUnavailable("ORS: Ratenlimit")
 
 
+def _reason(resp: httpx.Response) -> str:
+    """Fehlertext in einem Satz: bekannte Statuscodes erklärt, sonst die Meldung des Dienstes ohne HTML."""
+    known = {
+        401: "ORS_API_KEY fehlt oder ist ungültig",
+        403: "ORS_API_KEY ist gesperrt oder ohne Berechtigung für diesen Dienst",
+        410: "die Adresse des Dienstes ist abgeschaltet (ORS_URL in tk/routing.py prüfen)",
+        429: "Ratenlimit erreicht, später erneut versuchen",
+    }
+    text = known.get(resp.status_code, "")
+    if not text and "json" in resp.headers.get("content-type", ""):
+        text = resp.text[:200]
+    return f"ORS antwortet {resp.status_code}" + (f": {text}" if text else "")
+
+
 class RouteCache:
-    """Routen als JSON-Datei (``data/routes/routes.json``), lesbar ohne Netz."""
+    """Routen als JSON-Datei (``data/routes/routes.json``), lesbar ohne Netz.
+
+    Eine beschädigte Datei hält die App nicht auf: Sie wird zur Seite gelegt (``.defekt``) und der Cache
+    startet leer. Einzelne unlesbare Einträge werden übersprungen.
+    """
 
     def __init__(self, path: Path = CACHE_FILE) -> None:
         self.path = path
         self._routes: dict[str, RoadRoute] = {}
+        self._lock = threading.Lock()
         if path.exists():
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            self._routes = {k: RoadRoute(**v) for k, v in raw.get("routes", {}).items()}
+            self._load()
+
+    def _load(self) -> None:
+        try:
+            entries = json.loads(self.path.read_text(encoding="utf-8"))["routes"].items()
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            log.warning("Routen-Cache nicht lesbar, wird neu aufgebaut: %s", self.path)
+            try:
+                self.path.replace(self.path.with_name(self.path.name + ".defekt"))
+            except OSError:
+                log.warning("Beschädigter Routen-Cache konnte nicht verschoben werden")
+            return
+        for key, value in entries:
+            try:
+                self._routes[key] = RoadRoute(**value)
+            except TypeError:
+                log.warning("Route im Cache übersprungen, unbekanntes Format: %s", key)
 
     def __len__(self) -> int:
         return len(self._routes)
@@ -193,12 +237,13 @@ class RouteCache:
 
     def put(self, route: RoadRoute, profile: str = PROFILE) -> None:
         """Speichert unter dem angefragten Profil; ``route.profile`` nennt das tatsächlich genutzte."""
-        self._routes[route_key([(p[0], p[1]) for p in route.waypoints], profile)] = route
+        with self._lock:
+            self._routes[route_key([(p[0], p[1]) for p in route.waypoints], profile)] = route
 
     def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"hinweis": ATTRIBUTION, "routes": {k: asdict(v) for k, v in self._routes.items()}}
-        self.path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        with self._lock:
+            payload = {"hinweis": ATTRIBUTION, "routes": {k: asdict(v) for k, v in self._routes.items()}}
+            write_atomic(self.path, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
     def get_or_fetch(
         self, waypoints: Sequence[LatLon], client: ORSClient | None, labels: Sequence[str] = ()
@@ -214,26 +259,10 @@ class RouteCache:
         return route
 
 
-def nearest_neighbor_order(start: LatLon, stops: Sequence[tuple[str, LatLon]]) -> list[tuple[str, LatLon]]:
-    """Reihenfolge der Stopps für die Darstellung einer Tour: jeweils der nächste Stopp.
-
-    Das Rechenmodell legt keine Reihenfolge fest (Tour-km = längste Distanz mal Umwegzuschlag);
-    diese Reihenfolge ist nur Darstellung.
-    """
-    rest = list(stops)
-    order: list[tuple[str, LatLon]] = []
-    here = start
-    while rest:
-        nxt = min(
-            rest,
-            key=lambda s: math.hypot(
-                s[1][0] - here[0], (s[1][1] - here[1]) * math.cos(math.radians(here[0]))
-            ),
-        )
-        order.append(nxt)
-        rest.remove(nxt)
-        here = nxt[1]
-    return order
+@functools.cache
+def shared_cache() -> RouteCache:
+    """Gemeinsamer Routen-Cache des Prozesses (``data/routes/routes.json``)."""
+    return RouteCache()
 
 
 @dataclass(slots=True)
@@ -264,19 +293,32 @@ def relation_stops(result: Result) -> list[RelationStop]:
 
 
 def tour_waypoints(result: Result, tour_nr: int) -> tuple[list[LatLon], list[str]]:
-    """Wegpunkte einer Tour: Start, dann die Ziele nach "nächster Nachbar" (nur Darstellung)."""
-    lines = [line for line in result.tour_lines if line.tour_nr == tour_nr]
-    rows = [result.rows[line.input_pos - 1] for line in lines]
-    if not rows or rows[0].start_lat is None or rows[0].start_lon is None:
+    """Wegpunkte einer Tour: Start, dann die Stopps in der Reihenfolge der Excel v13 (Blatt Touren).
+
+    Stopps ohne Koordinaten fehlen; sie lassen sich weder zeichnen noch über die Straße verbinden.
+    """
+    lines = tour_lines(result, tour_nr)
+    if not lines:
         return [], []
-    start = (rows[0].start_lat, rows[0].start_lon)
-    stops: dict[str, LatLon] = {}
-    for r in rows:
-        if r.ziel_lat is not None and r.ziel_lon is not None and r.ziel_label:
-            stops.setdefault(fold(r.ziel_label), (r.ziel_lat, r.ziel_lon))
-    labels = {fold(r.ziel_label or ""): r.ziel_label or "" for r in rows}
-    order = nearest_neighbor_order(start, [(labels[k], p) for k, p in stops.items()])
-    return [start, *[p for _, p in order]], [rows[0].start_label or "", *[n for n, _ in order]]
+    head = result.rows[lines[0].input_pos - 1]
+    if head.start_lat is None or head.start_lon is None:
+        return [], []
+    points, labels = [(head.start_lat, head.start_lon)], [head.start_label or ""]
+    for first, *_ in visits(lines):
+        if first.ziel_lat is not None and first.ziel_lon is not None:
+            points.append((first.ziel_lat, first.ziel_lon))
+            labels.append(first.ziel)
+    return points, labels
+
+
+def road_geometry(result: Result, cache: RouteCache) -> dict[str, list[list[float]]]:
+    """Straßenverlauf je Relation (Schlüssel in Kleinschreibung) aus dem Cache, nur Darstellung."""
+    out = {}
+    for stop in relation_stops(result):
+        route = cache.get(stop.waypoints)
+        if route is not None and len(route.geometry) >= 2:
+            out[fold(stop.key)] = route.geometry
+    return out
 
 
 def road_distances(result: Result, cache: RouteCache) -> dict[str, float]:

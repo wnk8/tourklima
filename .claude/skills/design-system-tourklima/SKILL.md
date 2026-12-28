@@ -1,38 +1,39 @@
 ---
 name: design-system-tourklima
-description: Design-System von TK. TourKlima (open-design warm-editorial plus Projektregeln) mit Tokens, Komponenten-Zuständen, Wizard-Muster und QA-Checkliste. Verwenden bei jeder Änderung an src/tk/ui, an Texten der Oberfläche oder an Screenshots. Danach typeui-fundamentals als Prüfliste laden.
+description: Design-System von tourklima (open-design warm-editorial plus Projektregeln) mit Tokens, Komponenten-Zuständen, Planer-Muster und QA-Checkliste. Verwenden bei jeder Änderung an src/tk/ui, an Texten der Oberfläche oder an Screenshots. Danach typeui-fundamentals als Prüfliste laden.
 ---
 
 <!-- TYPEUI_SH_MANAGED_START -->
 
-# TK. TourKlima Design-System
+# tourklima Design-System
 
 ## Mission
 Eine ruhige, redaktionell wirkende Website, auf der Disponentinnen und Studierende ohne Vorwissen Sendungen erfassen, Regeln setzen und drei Transportszenarien vergleichen. Die Oberfläche führt, statt zu erklären: Erklärungen stehen nur auf der Seite „So funktioniert's“ (`/info`).
 
 ## Brand
-- Produkt: TK. TourKlima, Wortmarke „TK.“ (Konstante `BRAND` in `src/tk/ui/layout.py`)
+- Produkt: tourklima (klein geschrieben); Name `BRAND`, Zeichen und Wortmarke (Jost) in `src/tk/ui/brand.py`
 - Zielgruppe: Seminar BLO513/WPML733, Logistikplanung, Prüfende
-- Oberfläche: Website mit Startseite, Planer (Wizard), Ergebnis, So funktioniert's; NiceGUI und Quasar
+- Oberfläche: Website mit Startseite, Planer, Ergebnis, So funktioniert's; NiceGUI und Quasar
 
 ## Style Foundations
 - Quelle: `docs/design-system/tokens.css` (open-design warm-editorial, unverändert) und `docs/design-system/tk-overrides.css`. Werte nie im Code wiederholen; `src/tk/ui/theme.py` lädt beide Dateien.
-- Visueller Stil: warmes Papier, fast schwarze Schrift, Serif für Überschriften und wichtige Zahlen, ein Akzentelement je Ansicht.
-- Schrift: Überschriften und Kennzahlen `--font-display` und Text `--font-body`: beide Jost (variabel, lokal); Überschriften 500, Satzanfang groß, fünf Größen (14 klein, 18 Text, 24 Lead, 32 Überschrift, 40 Ergebniszahl), Zahlen mit `tabular-nums`.
-- Skala: `--text-xs` 12, `--text-sm` 14, `--text-base` 17, `--text-lg` 20, `--text-xl` 28, `--text-2xl` 42, `--text-3xl` 64, `--text-4xl` 88. Startseite H1 `--text-3xl` bis `--text-4xl`; Arbeitsseiten H1 höchstens `--text-2xl`; Wizard-Schritt `--text-xl`.
-- Farben (semantisch): `--bg`, `--surface`, `--canvas`, `--line`, `--line-strong`, `--text`, `--text-soft`, `--muted`; `--brand` (primäre Aktion, Link, Fokus); `--accent` (Reduktion, Lkw im Plan); `--base` (Ist, Zunahme); `--info` (Bahn); `--violet` (Servicegrad); `--note-*`, `--danger-*`.
-- Breite: Seiten nutzen die volle Bildschirmbreite mit Randabstand `--gutter` (bis 72 px), kein `--container-max`; nur Fließtext bleibt auf etwa 68 Zeichen begrenzt.
+- Visueller Stil „Nacht“ auf allen Seiten: Grund `--ground` (fast schwarz), alle Flächen `--bg` wie auf der Startseite, auch Landkarten; `--surface` und `--canvas` nur für Hover und kleine Teile, keine Fläche in der Fläche; weiße Schrift. Gewähltes trägt einen weißen Rahmen oder eine weiße Linie. Start und Planer haben je Ansicht eine Hauptaktion als weiße Fläche mit dunkler Schrift, Ergebnis keine. Kein Orange, kein Gelb, keine hellen Felder (Abweichungen 9 und 10).
+- Schrift: Montserrat (variabel, lokal) für alles; Überschriften 500 mit enger Laufweite, Satzanfang groß, Zahlen mit `tabular-nums`.
+- Skala (wächst von 1440 bis 1920 px mit, für den Beamer): `--text-xs` 13, `--text-sm` 14 bis 16, `--text-md` 15 bis 17, `--text-base` 16 bis 18, `--text-lg` 18 bis 20, `--text-xl` 24 bis 28, `--text-2xl` 32. Inhalte mindestens `--text-sm`; `--text-xs` nur für Seitenleiste und Schritte auf dem Telefon, Tastenhinweise, Kartennachweis und kleine Nebenzeilen unter 1440 px. Ergebnis und Planer sind eine Stufe kleiner (Tokens in `.rs`: `--text-sm` 13 bis 14, `--text-base` 14 bis 16, Zahlen der Kacheln 22 bis 30). Keine festen Schriftgrößen unter 15 px im UI-Code (`test_font_sizes_come_from_the_type_scale`). Titel wachsen mit der Breite: Startseite 34 bis 116 px, Arbeitsseiten und Planer-Schritt 30 bis 60 px.
+- Farben (semantisch): `--bg`, `--surface`, `--canvas`, `--line`, `--line-strong`, `--text`, `--text-soft`, `--muted`; `--brand` (Tangerine, auf Start, Planer und Ergebnis nicht verwendet); `--accent` (Reduktion, Lkw im Plan); `--base` (Ist, Zunahme); `--info` (Bahn); `--violet` (Servicegrad); `--note-*`, `--danger-*`.
+- Desktop zuerst: Die Seite Ergebnis ist ein Dashboard. Kopf, Kacheln und Hauptreihe passen ab 1280 × 800 px auf einen Bildschirm, ab 1440 × 900 px auch die zweite Reihe (`test_dashboard_fits_the_screen`). Im Bereich Karte passen Karte und Liste ab 1280 × 800 px (`--pane-h`, `test_map_and_list_fit_on_one_desktop_screen`).
+- Breite: Alle Seiten nutzen denselben Rahmen (`--gutter`, höchstens `--page-max` 1920 px); Kopfzeile, Inhalt und Fußzeile beginnen an derselben Kante. Nur Fließtext bleibt auf etwa 68 Zeichen begrenzt.
 - Abstände: `--space-1` bis `--space-12` (4 bis 48 px), Abschnitte `--section-y-*`; innen immer kleiner als außen.
-- Form: `--radius-sm` 10 (Buttons, Felder), `--radius-md` 16 (Karten), `--radius-pill` (Pillen, Umschalter). Keine Rahmen und keine Schatten in Ruhe: `--elev-ring` und `--elev-soft` sind `none`; Flächen trennt ein Tonschritt (`--bg` Weiß, `--surface` #f4f4f2, `--canvas` heller Navy-Ton); `--elev-raised` nur für Menüs. Farben: Navy als einzige Tonleiter, Tangerine (`--brand`) nur als Füllung der einen Hauptaktion mit Navy-Schrift. Kein Kicker über Überschriften, keine 01/02/03, keine Icons in getönten Kreisen; Icons aus `ui/icons.py` (Lucide).
+- Form: `--radius-sm` 4 (Buttons, Felder), `--radius-md` und `--radius-lg` 6 (Flächen), `--radius-pill` (Pillen). Keine Rahmen und keine Schatten in Ruhe: `--elev-ring` und `--elev-soft` sind `none`; Flächen trennt ein Tonschritt (`--ground`, `--bg`, `--surface`, `--canvas`); Felder haben einen Rahmen in `--line-strong` (3 : 1); `--elev-raised` nur für Menüs. Farben: kühles Grau als einzige Tonleiter, dazu Blassblau für die Bahn. Kein Kicker über Überschriften, keine 01/02/03, keine Icons in getönten Kreisen; Icons aus `ui/icons.py` (Lucide).
 - Bewegung: `--motion-fast` 150 ms, `--motion-base` 240 ms, `--ease-standard`.
 
 ## Accessibility
 - Ziel: WCAG 2.2 AA.
 - Text muss mindestens 4,5 : 1 erreichen, Kartenlinien mindestens 3 : 1 (`tests/test_contrast.py` ist Abnahme).
-- Fokus muss sichtbar sein: `--focus-ring` oder 2 px Outline in `--brand`, nie entfernen.
+- Fokus muss sichtbar sein: `--focus-ring` oder 2 px Outline in `--text`, nie entfernen.
 - Alles muss per Tastatur erreichbar sein; Umschalter nutzen `aria-pressed`, der Stepper `aria-current="step"`.
 - Farbe darf nie die einzige Information sein: Bahn gestrichelt, Delta mit Vorzeichen, Status mit Text.
-- Touch-Ziele müssen mindestens 44 × 44 px groß sein.
+- Touch-Ziele müssen mindestens 44 × 44 px groß sein (`pointer: coarse`); mit der Maus dürfen Listenzeilen und Icon-Schaltflächen 36 px haben.
 - `prefers-reduced-motion: reduce` muss jede Bewegung abschalten.
 
 ## Writing Tone
@@ -40,34 +41,44 @@ Deutsch, knapp, handlungsorientiert. Überschriften als Frage oder Aufforderung 
 
 ## Rules: Do
 - Komponenten müssen nur `var(--…)` verwenden.
-- Jede Ansicht soll genau ein Element in `--brand` haben (primärer Button oder Kernzahl).
+- Start und Planer sollen je Ansicht genau eine weiß gefüllte Hauptaktion haben, die Seite Ergebnis keine.
 - Jeder Button muss die Zustände default, hover, focus-visible, active, disabled und loading haben; Felder zusätzlich error.
 - Leere Zustände müssen eine nächste Aktion anbieten.
 - Lange Inhalte (Tabellen, Ortsnamen) müssen umbrechen oder horizontal im eigenen Container scrollen, nie die Seite.
 
 ## Rules: Don't
 - Keine Verläufe, keine Emojis, keine Glas- oder Neumorphismus-Effekte.
-- Keine Radien unter 8 px oder über 24 px (außer Pillen).
+- Keine Radien über 6 px (außer Pillen und Punkten).
 - Keine Tooltips oder Hilfetexte, die Formeln, Quellen oder Zellen erklären: Das gehört nach `/info`.
-- Keine verschachtelten Tab-Ebenen; höchstens eine Tab-Ebene je Seite.
+- Keine verschachtelten Tab-Ebenen; höchstens eine Tab-Ebene je Seite (auf Ergebnis die Seitenleiste).
 - Keine Platzhaltertexte (`tests/test_no_placeholders.py`).
 
 ## Komponenten
-- **Navigation:** Wortmarke links, Seitenlinks Start, Planer, Ergebnis, So funktioniert's, rechts eine Aktion. Bleibt beim Scrollen stehen.
-- **Begleitweg (Planer, `ui/journey.py`):** alle Abschnitte untereinander auf einer Seite, links eine Linie, die sich beim Scrollen bis zum erreichten Schritt zeichnet. Gesperrte Abschnitte zeigen nur Nummer und Titel, Inhalt zugeklappt; Schritt 4 baut sein Ergebnis erst beim Öffnen. Knoten: gesperrt (Nummer), aktiv (`--brand`, Puls), erledigt (Haken auf `--accent-tint`). Nach „Weiter“ scrollt die Seite sanft zum nächsten Abschnitt; `prefers-reduced-motion` springt ohne Animation.
-- **Abschnitt (`tk-stage`):** Titel als Frage, Statuszeile, Inhalt, eigene Aktion. Zustände: `is-locked` (Deckkraft 0,4, `inert`, Hinweis „Erst Schritt n abschließen“), `is-active` (Karte angehoben, Aktion in `--brand`), `is-done` (Aktion entfällt, bleibt bearbeitbar). Ohne gültige Sendung sind alle Abschnitte nach 01 gesperrt.
-- **Stepper:** nur auf der Seite Ergebnis; Sendungen, Prüfen, Regeln, Ergebnis mit Haken. Unter 700 px nur Nummern.
-- **Auswahlkarte:** Titel und eine Zeile Kontext, ganze Fläche klickbar, ausgewählt mit Rahmen in `--brand` und `aria-pressed="true"`.
-- **Kennzahlkarte:** Beschriftung, Zahl in Serif, Delta-Pille; optional ein Link „Herleitung“ nach `/info?tab=erklaerung&k=…`.
-- **Umschalter:** Pillen auf `--canvas`, aktiv `--surface`.
+- **Navigation:** Wortmarke links, Seitenlinks Start, Planer, So funktioniert's, als Gruppe rechts; das Ergebnis öffnet erst nach dem Planer, aktive Seite unterstrichen. Bleibt beim Scrollen stehen. Unter 700 px feste Leiste unten mit Icon und Text. Davor ein Sprunglink zu `#inhalt` (`layout.main_area`).
+- **Planer (`ui/app.py`, Klassen `pl-*`):** Rahmen des Dashboards, zwei Schritte in der Seitenleiste. Sendungen: Kacheln, Quelle, Monate, Startorte. Regeln: drei Regler, Verteilung der Distanzen, weitere Regeln offen. `?schritt=2` öffnet die Regeln. Beide Schritte passen ab 1440 × 900 px auf einen Bildschirm (`test_planner_fits_the_screen`). Schließen die Regeln die Bahn aus, steht der Grund über dem Diagramm.
+- **Hauptaktion im Planer:** oben rechts, ohne gültige Sendung gesperrt. Rückmeldungen und fehlerhafte Zeilen stehen zwischen Auswahl und Eingabe.
+- **Bildfolge der Startseite (`lp-story`, `lp-show`):** folgt dem Scrollen, bei `prefers-reduced-motion` stehen alle Schritte still nebeneinander lesbar. Zahlen der Vorschau kommen aus `ui/landing_preview.py`.
+- **Regel (`tk-rule`):** Name und Standard links, Zahl zum Tippen rechts, Regler darunter (rechnet beim Loslassen). Das Zahlenfeld nimmt auch Werte jenseits des Reglers.
+- **Auswahlkarte:** Titel, bei Bedarf eine Zeile Kontext, ganze Fläche klickbar, mit Icon; ausgewählt mit weißem Rahmen, Haken und `aria-pressed="true"`.
+- **Kennzahlkarte:** Beschriftung, Zahl, Delta-Pille; optional ein Link „Herleitung“ nach `/info?tab=erklaerung&k=…`.
+- **Seitenleiste (`rs-side`):** Bereiche mit Icon und Name, der gewählte weiß mit weißer Linie und `aria-current`. Unter 900 px eine Zeile zum Wischen über dem Inhalt. Ein Eintrag nur für Bereiche mit eigener Frage: Übersicht, Karte, Touren, Sendungen; im Planer Sendungen und Regeln.
+- **Plan-Umschalter (`rs-plan`):** drei Schaltflächen mit dem Linienschema der Startseite (`landing_page.scheme`), die gewählte mit weißem Rahmen. Steht nur dort, wo er etwas ändert, also nicht auf Touren und Straße.
+- **Dashboard-Karte (`db-card`, `ui/dashboard.py`):** kurzer Titel, genau eine Aussage, kein Erklärtext, keine Zahl doppelt. Kachel (`db-tile`): Name, große Zahl, Änderung gegen den Einzelversand. Diagramme: gewählter Plan weiß, die anderen zwei Grautöne, Bahn blassblau; genaue Werte im Tooltip. Relation in der Kurzliste: ein Klick hebt sie auf der Karte hervor, ein zweiter löst sie.
+- **Eigener Plan (`OwnPlan`):** zwei Regler, rechnet beim Loslassen mit `Session.variant`, ändert Planer und Pläne nicht; bis zu drei Pläne lassen sich merken. Auf dem Telefon wird jede Tabellenzeile ein Block.
+- **Umschalter (`components.Segment`):** Fläche `--bg`, aktiv weiß gefüllt mit dunkler Schrift; der Browser markiert sofort, Python folgt.
+- **Relationsliste:** Kopfzeile sortiert, Kopf und Zeilen teilen ein Raster. Die Auswahl öffnet `tk-detail` über der Karte, die Liste bleibt stehen. Tastatur: `/` sucht, Pfeile gehen durch die Liste, Enter öffnet, Esc schließt.
+- **Karte:** Bahn gestrichelt entlang der Gleise, in der Legende „Bahn, möglicher Verlauf“, nie als echte Trasse bezeichnen. Bedienelemente auf `--surface` mit Linie. Der Ausschnitt umfasst Orte und ganze Straßenroute, Ortsnamen wachsen mit der Breite. Das Detail liegt mit feiner Linie über der Karte, der Kartennachweis bleibt daneben sichtbar.
+- **Diagramme (ECharts):** Titel hell und über der Legende, Schrift mindestens 14 px (auf der Übersicht 13), Beschriftungen stoßen nie aneinander, eigenes Layout bis 520 px mit Rückkehr zum Standard. Namen von Routen auf farbigen Pillen sind dunkel (`ink`).
+- **Tabelle neben der Karte (`tk-side-table`):** Lange Namen brechen um, alle Zahlenspalten bleiben sichtbar.
+- **Bedienelemente einer Ansicht (`tk-map-bar`):** eine Zeile über dem Inhalt des Bereichs.
 
 ## QA-Checkliste
 - [ ] `make lint test` grün, insbesondere `test_contrast` und `test_no_placeholders`
 - [ ] Keine Hex-Werte in `src/tk/ui` außerhalb des Token-Loaders
-- [ ] Jede Ansicht: ein Akzentelement (im Planer die Aktion des aktiven Abschnitts), eine Tab-Ebene, kein Erklärsatz außerhalb von `/info`
+- [ ] Jede Ansicht: eine Hauptaktion (im Planer „Weiter zu den Regeln“ und „Ergebnis zeigen“, auf Ergebnis keine), eine Tab-Ebene, kein Erklärsatz außerhalb von `/info`
 - [ ] Alle Zustände der Buttons und Felder sichtbar geprüft (hover, focus-visible, disabled, loading, error)
-- [ ] 1440 px und 390 px: keine horizontale Scrollleiste, Touch-Ziele ≥ 44 px, Wizard-Leiste bedienbar
-- [ ] Tastatur: Tab-Reihenfolge logisch, Fokus immer sichtbar
+- [ ] 390, 1440 und 1920 px (Beamer): keine horizontale Scrollleiste, Touch-Ziele ≥ 44 px, Aktionszeile bedienbar
+- [ ] Tastatur: Sprunglink zuerst, Tab-Reihenfolge logisch, Fokus immer sichtbar, Tabellenköpfe und Tourzeilen mit Enter und Leertaste
 - [ ] Attribution OSM und GeoNames sichtbar
 - [ ] Danach `typeui-fundamentals` als zweite Prüfliste durchgehen
 

@@ -15,81 +15,125 @@
  *    instrument", palette "Navy on white", type Jost; app screens "Accent ladder" (one hue, its pale
  *    tints for areas). Replaces the cream page, the serif and every shadow at rest: surfaces are told
  *    apart by a small tone step only. Tangerine fills the one primary action and is never text.
+ * 6. Redesign "Leitstand" (23.12.2026): the page ground is a pale navy (--ground), work lies on white
+ *    panels (--bg) on top of it, the chosen item is filled navy. All greys carry the navy hue. Jost stays
+ *    the only typeface. Radii in three steps: control, panel, stage. Tangerine marks the primary action
+ *    and the bars of the chosen plan.
+ * 7. Night (23.12.2026, wish of the owner, reference quantum-systems.com), replaces the colours, radii and
+ *    typeface of deviations 5 and 6 on every page: near-black --ground, every panel in --bg (as on the start
+ *    page, maps included: water = ground, land = panel), --surface and --canvas for hover and small parts only, white type in
+ *    Montserrat, corners of 4 to 6 px. Tangerine fills the primary action and draws the bundled plan (tours,
+ *    bars of the chosen plan), never text. Rail is pale blue and dashed. What is
+ *    chosen carries a white line or ring; only small switches are filled white.
+ * 8. Projector (28.12.2026): one type scale for all pages that grows with the window from 1440 to 1920 px, so the
+ *    live demo is readable from the back row. --text-sm (14 to 16 px) is the smallest size for content;
+ *    --text-xs (13 px) is left for the page bar and steps on phones, key hints, the map credit and the second
+ *    line of the plan cards below 1440 px. --text-md is new.
+ * 9. Dashboard (28.12.2026, wish of the owner): no orange and no yellow on the results page. What is chosen and every
+ *    truck line is white, the rest grey, rail pale blue and dashed.
+ *    The page is drawn one step smaller (--text-* in .rs, ui/results_page.py): 13 to 14 px is its smallest size.
+ * 10. One look (28.12.2026, wish of the owner): the start page and the planner drop orange too, their one main action is
+ *    white with dark text. The planner uses the frame and the type scale of the dashboard; the bright field is gone.
  */
 
 :root {
   /* Typography and elevation (deviation 5). */
-  --font-display: Jost, system-ui, sans-serif;
-  --font-body: Jost, system-ui, sans-serif;
+  --font-display: Montserrat, system-ui, sans-serif;
+  --font-body: Montserrat, system-ui, sans-serif;
+  --text-xs: 13px;
+  --text-sm: clamp(14px, 8px + 0.4167vw, 16px);     /* captions, tables, lists */
+  --text-md: clamp(15px, 9px + 0.4167vw, 17px);     /* navigation, controls */
+  --text-base: clamp(16px, 10px + 0.4167vw, 18px);
+  --text-lg: clamp(18px, 12px + 0.4167vw, 20px);
+  --text-xl: clamp(24px, 12px + 0.8333vw, 28px);
+  --text-2xl: 32px;
+  --leading-body: 1.55;
+  --radius-sm: 4px;           /* controls, rows, fields */
+  --radius-md: 6px;           /* panels */
+  --radius-lg: 6px;           /* stages of the start page */
   --elev-ring: none;
   --elev-soft: none;
 
-  /* Palette "Navy on white" (deviation 5). */
-  --bg: #ffffff;
-  --surface: #f4f4f2;          /* tone step for panels and fields */
-  --canvas: #e8ecf4;           /* pale navy tint: active rows, segments, hover */
-  --field: #e3e1dc;            /* warm grey closing field */
-  --line: #e4e6ec;
-  --line-strong: #c9cdd8;
+  /* Palette at night (deviation 7). */
+  --bg: #10141d;
+  --ground: #06080d;           /* page ground under the white panels */
+  --surface: #181d29;          /* tone step inside a panel: fields, quiet areas */
+  --canvas: #1c2230;           /* pale navy tint: active rows, segments, hover */
+  --field: #2b3344;            /* deeper tint */
+  --line: #262c3a;
+  --line-strong: #6f788c;     /* outline of fields and controls: 3:1 on white */
 
   /* Ink: navy, muted darkened from the dealt #6a7186 for 4.5:1 on the surface and the tint. */
-  --text: #1f2b4d;
-  --text-soft: #34405f;
-  --muted: #5f6679;
+  --text: #ffffff;
+  --text-soft: #c0c7d5;
+  --muted: #9ba4b7;
 
-  /* Tangerine: fill of the one primary action per screen, navy text on it (6.1:1). Never text. */
+  /* Tangerine: primary action (navy text on it, 6.1:1) and bars on navy. Never text. */
   --brand: #f7941d;
-  --brand-on: #1f2b4d;
+  --brand-on: #06080d;
 
   /* Reduction / plan: the navy ink itself; tint for done states. */
-  --accent: #1f2b4d;
-  --accent-tint: #e8ecf4;
+  --accent: #ffffff;
+  --accent-tint: #10141d;
 
   /* Ist and increase. */
-  --base: #5f6679;
-  --base-tint: #f4f4f2;
+  --base: #9ba4b7;
+  --base-tint: #10141d;
 
   /* Bahn. */
-  --info: #3f6296;
-  --info-tint: #e8ecf4;
+  --info: #8bb2ee;
+  --info-tint: #182338;
 
   /* Servicegrad (token name kept; no violet, house rule). */
-  --violet: #3f6296;
-  --violet-tint: #e8ecf4;
+  --violet: #8bb2ee;
+  --violet-tint: #182338;
 
   /* Notes: package --warn darkened for text contrast (package #c9822f). */
-  --note-text: #855a1d;
-  --note-tint: #f8efe0;
+  --note-text: #e2bf78;
+  --note-tint: #292211;
 
-  /* Errors: --danger stays as in the package. */
-  --danger-tint: #f9e8e6;
+  /* Errors, lightened for the dark ground. */
+  --danger-tint: #33191b;
+
+  --danger: #ff8a80;
+
+  /* The one bright field of the start page. */
+  --day-bg: #ffffff;
+  --day-text: #10141d;
+  --day-soft: #434b5c;
 
   /* Map lines in the one hue (at least 3:1 on tile and surface; the pattern carries meaning too). */
-  --map-ist: #7b8194;          /* grey */
-  --map-lkw: #1f2b4d;          /* full navy */
-  --map-bahn: #3f6296;         /* mid navy, dashed */
-  --map-luft: #5f6679;         /* dotted */
-  --map-strasse: var(--fg);
-  --map-auswahl: var(--danger);
-  --map-tile: #e8e2d8;         /* reference surface: OSM tile after the filter in theme.py */
+  --map-ist: #8b93a6;          /* grey */
+  --map-lkw: #ffffff;          /* trucks and tours (deviation 9) */
+  --map-bahn: #7fa8e6;         /* dashed */
+  --map-luft: #9ba4b7;         /* dotted */
+  --map-strasse: #ffffff;
+  --map-auswahl: #ff8a80;
+  /* Base map (vector tiles, drawn in ui/map_canvas.js): quiet steps of the page palette. */
+  --map-land: #10141d;
+  --map-water: #06080d;        
+  --map-paper: #10141d;        /* ground of the SVG drawing without WebGL (fixed by a snapshot test) */
+  --map-dim: #3c4558;          /* lines pushed back while a selection is shown */
+  --map-road: #262d3b;
+  --map-border: #465066;
 
   /* Line colour per start location (alphabetical); scenario is shown by the pattern. */
-  --start-1: #1f2b4d;
-  --start-2: #3f6296;
-  --start-3: #b4540a;
-  --start-4: #5f6679;
-  --start-5: #855a1d;
+  --start-1: #ffffff;
+  --start-2: #7fa8e6;
+  --start-3: #57c2b4;
+  --start-4: #9ba4b7;
+  --start-5: #4f93b8;
 
   /* Selected routes: categorical Okabe-Ito colours, darkened for 3:1 on tile and surface. */
-  --select-1: #0072b2;
-  --select-2: #c24a00;
-  --select-3: #00795a;
-  --select-4: #a8327a;
-  --select-5: #6e4bb0;
-  --select-6: #8a6a00;
-  --select-7: #b42318;
-  --select-8: #1f6f8b;
+  --select-1: #4da3ff;
+  --select-2: #dfe5f0;
+  --select-3: #3ecf9a;
+  --select-4: #f07ac0;
+  --select-5: #a98bff;
+  --select-6: #e6c34a;
+  --select-7: #ff7b72;
+  --select-8: #6fd0e6;
 
   /* Scenario chart: M2 as a pale step of the M3 bar (--accent); the label carries meaning. */
-  --chart-m2: #aab4cc;
+  --chart-m2: #6f788c;
 }

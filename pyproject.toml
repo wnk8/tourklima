@@ -1,10 +1,9 @@
 [project]
 name = "tk"
 version = "0.1.0"
-description = "Transportplanungs-Artefakt: Python-Port des Excel-Modells v11"
+description = "Transportplanungs-Artefakt: Python-Port des Excel-Modells v13"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "google-genai>=2.31.0",
     "httpx>=0.28.1",
     "latex2mathml>=3.81.1",
     "nicegui>=3.18.0",
