@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from tk.ui.theme import (
-    MAP_BACKGROUND,
     MAP_LINES,
+    MAP_PALETTE,
+    MODES,
     SELECTION_COLORS,
     START_COLORS,
     STATUS_STYLES,
     TEXT_PAIRS,
     TOKENS,
+    _forced,
 )
 
 
@@ -32,34 +36,42 @@ def test_formula_reference_values() -> None:
     assert contrast("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)
 
 
+@pytest.fixture(params=MODES)
+def look(request: pytest.FixtureRequest) -> Iterator[str]:
+    """Jede Prüfung läuft dunkel und hell; die Farben folgen der gesetzten Darstellung."""
+    token = _forced.set(request.param)
+    yield request.param
+    _forced.reset(token)
+
+
 @pytest.mark.parametrize(("fg", "bg"), TEXT_PAIRS)
-def test_text_pairs_at_least_4_5(fg: str, bg: str) -> None:
-    assert contrast(TOKENS[fg], TOKENS[bg]) >= 4.5, (fg, bg)
+def test_text_pairs_at_least_4_5(look: str, fg: str, bg: str) -> None:
+    assert contrast(TOKENS[fg], TOKENS[bg]) >= 4.5, (look, fg, bg)
 
 
 @pytest.mark.parametrize("status", list(STATUS_STYLES))
-def test_status_chips(status: str) -> None:
+def test_status_chips(look: str, status: str) -> None:
     bg, fg = STATUS_STYLES[status]
-    assert contrast(TOKENS[fg], TOKENS[bg]) >= 4.5
+    assert contrast(TOKENS[fg], TOKENS[bg]) >= 4.5, look
 
 
 @pytest.mark.parametrize("layer", list(MAP_LINES))
-def test_map_lines_at_least_3(layer: str) -> None:
+def test_map_lines_at_least_3(look: str, layer: str) -> None:
     color, _ = MAP_LINES[layer]
-    assert contrast(color, MAP_BACKGROUND) >= 3.0
-    assert contrast(color, TOKENS["surface"]) >= 3.0  # SVG-Rückfall auf weißer Fläche
+    assert contrast(color, MAP_PALETTE["land"]) >= 3.0, look
+    assert contrast(color, TOKENS["surface"]) >= 3.0, look  # SVG-Rückfall
 
 
-@pytest.mark.parametrize("color", START_COLORS + SELECTION_COLORS)
-def test_route_colors_at_least_3(color: str) -> None:
-    assert contrast(color, MAP_BACKGROUND) >= 3.0
-    assert contrast(color, TOKENS["surface"]) >= 3.0
+def test_route_colors_at_least_3(look: str) -> None:
+    for color in (*START_COLORS, *SELECTION_COLORS):
+        assert contrast(color, MAP_PALETTE["land"]) >= 3.0, (look, color)
+        assert contrast(color, TOKENS["surface"]) >= 3.0, (look, color)
 
 
-@pytest.mark.parametrize("color", SELECTION_COLORS)
-def test_chip_text_on_route_colors(color: str) -> None:
-    """Chips der gewählten Routen: dunkle Schrift (Quasar-Farbe "ink") auf der Routenfarbe."""
-    assert contrast(TOKENS["brand-on"], color) >= 4.5
+def test_chip_text_on_route_colors(look: str) -> None:
+    """Chips der gewählten Routen: Schrift in der Quasar-Farbe "ink" auf der Routenfarbe."""
+    for color in SELECTION_COLORS:
+        assert contrast(TOKENS["brand-on"], color) >= 4.5, (look, color)
 
 
 def test_documented_values() -> None:
@@ -69,5 +81,5 @@ def test_documented_values() -> None:
     assert round(contrast(TOKENS["muted"], TOKENS["bg"]), 1) == 7.4
     assert round(contrast(TOKENS["brand-on"], TOKENS["brand"]), 1) == 8.8  # near-black on tangerine
     assert round(contrast(TOKENS["accent"], TOKENS["surface"]), 1) == 16.8
-    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 7.8
-    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 7.4
+    assert round(contrast(TOKENS["info"], TOKENS["surface"]), 1) == 9.9
+    assert round(contrast(TOKENS["danger"], TOKENS["surface"]), 1) == 9.4

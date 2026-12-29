@@ -119,7 +119,7 @@ class MapCanvas(Element, component="map_canvas.js"):
         super().__init__()
         self.add_resource(ASSETS)
         self._props["outline"] = f"{GEO_URL}/europe.json"
-        self._props["palette"] = MAP_PALETTE
+        self._props["palette"] = dict(MAP_PALETTE)
         self._props["label"] = label
         self._props["start"] = GERMANY_BOUNDS
         self.scene: Scene | None = None

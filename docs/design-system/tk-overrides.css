@@ -34,6 +34,10 @@
  *    The page is drawn one step smaller (--text-* in .rs, ui/results_page.py): 13 to 14 px is its smallest size.
  * 10. One look (28.12.2026, wish of the owner): the start page and the planner drop orange too, their one main action is
  *    white with dark text. The planner uses the frame and the type scale of the dashboard; the bright field is gone.
+ * 11. Two looks (29.12.2026, wish of the owner): this file is the dark look and the default, tk-light.css holds the
+ *    values of the light one. Data colours carry one meaning each. Dark: mint is better, rose is worse, pale blue is
+ *    rail. Light: one bright blue leads (actions, chosen plan, better, rail), red is worse, no pastel, no green.
+ *    Wider page margins and gaps after figma.com/templates/dashboard-designs.
  */
 
 :root {
@@ -81,21 +85,36 @@
   --base-tint: #10141d;
 
   /* Bahn. */
-  --info: #8bb2ee;
+  --info: #a9c9f5;
   --info-tint: #182338;
 
   /* Servicegrad (token name kept; no violet, house rule). */
-  --violet: #8bb2ee;
+  --violet: #a9c9f5;
   --violet-tint: #182338;
 
   /* Notes: package --warn darkened for text contrast (package #c9822f). */
-  --note-text: #e2bf78;
-  --note-tint: #292211;
+  --note-text: #c0c7d5;
+  --note-tint: #1c2230;
 
   /* Errors, lightened for the dark ground. */
   --danger-tint: #33191b;
 
-  --danger: #ff8a80;
+  --danger: #f4b0b8;
+
+  /* Pastel meaning: better and worse than single shipments. */
+  --good: #a8e0c8;
+  --bad: #f4b0b8;
+  --good-fill: #a8e0c8;       /* bars */
+  --good-tint: #10141d;       /* tile of a better / worse figure: plain at night, pastel in the light look */
+  --bad-tint: #10141d;
+  --mat: #06080d;             /* field around the preview */
+  --shadow: #000000;
+  --act: #ffffff;             /* main action, sliders, chosen plan */
+  --stage: #06080d;           /* full-width field of the scroll map */
+  --stage-soft: #c0c7d5;
+  --stage-rail: #a9c9f5;
+  --plan-1: #6b7488;
+  --plan-2: #a7b0c2;
 
   /* The one bright field of the start page. */
   --day-bg: #ffffff;
@@ -105,10 +124,10 @@
   /* Map lines in the one hue (at least 3:1 on tile and surface; the pattern carries meaning too). */
   --map-ist: #8b93a6;          /* grey */
   --map-lkw: #ffffff;          /* trucks and tours (deviation 9) */
-  --map-bahn: #7fa8e6;         /* dashed */
+  --map-bahn: #a9c9f5;         /* dashed */
   --map-luft: #9ba4b7;         /* dotted */
   --map-strasse: #ffffff;
-  --map-auswahl: #ff8a80;
+  --map-auswahl: #f4b0b8;
   /* Base map (vector tiles, drawn in ui/map_canvas.js): quiet steps of the page palette. */
   --map-land: #10141d;
   --map-water: #06080d;        
@@ -119,8 +138,8 @@
 
   /* Line colour per start location (alphabetical); scenario is shown by the pattern. */
   --start-1: #ffffff;
-  --start-2: #7fa8e6;
-  --start-3: #57c2b4;
+  --start-2: #f0bfd2;
+  --start-3: #9adbe0;
   --start-4: #9ba4b7;
   --start-5: #4f93b8;
 

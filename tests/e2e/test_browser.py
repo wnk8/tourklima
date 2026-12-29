@@ -334,7 +334,7 @@ def test_every_page_shares_the_same_outer_edge(page, app_url: str) -> None:  # t
 def test_dashboard_fits_the_screen(page, app_url: str) -> None:  # type: ignore[no-untyped-def]
     for width, height, last in (
         (1280, 800, ".is-main"),
-        (1440, 900, ".is-second"),
+        (1440, 900, ".is-main"),
         (1920, 1080, ".is-second"),
     ):
         page.set_viewport_size({"width": width, "height": height})
@@ -506,6 +506,30 @@ def test_start_scene_draws_and_can_be_paused(page, app_url: str) -> None:  # typ
     assert errors == []
 
 
+def test_story_shows_deliveries_and_can_be_paused(page, app_url: str) -> None:  # type: ignore[no-untyped-def]
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(app_url)
+    page.wait_for_selector(".tk-foot")
+    frame = "document.querySelector('.lp-morph').toDataURL()"
+    for part in (0.08, 0.49, 0.95):  # single trips, tour, rail
+        page.evaluate(
+            "(f) => { const s = document.querySelector('.lp-story'); scrollTo({behavior: 'instant', "
+            "top: s.getBoundingClientRect().top + scrollY + f * (s.offsetHeight - innerHeight)}); }",
+            part,
+        )
+        page.wait_for_timeout(1500)
+        before = page.evaluate(frame)
+        page.wait_for_timeout(300)
+        assert page.evaluate(frame) != before, part
+    page.get_by_role("button", name="Fahrten anhalten").click()
+    page.wait_for_timeout(300)
+    still = page.evaluate(frame)
+    page.wait_for_timeout(400)
+    assert page.evaluate(frame) == still
+    assert errors == []
+
+
 def test_start_page_leads_to_the_planner(page, app_url: str) -> None:  # type: ignore[no-untyped-def]
     page.goto(app_url)
     page.get_by_role("button", name="Eigene Sendungen planen").click()
@@ -535,10 +559,35 @@ def test_planner_fits_the_screen(page, app_url: str) -> None:  # type: ignore[no
             page.goto(f"{app_url}/rechnen?schritt={step}")
             page.wait_for_selector(".tk-foot")
             assert page.locator("h1:visible").count() == 1
-            for card in page.locator(".pl .db-card:visible").all():
-                box = card.bounding_box()
+            # At 1440 x 900 only the lists may end below the fold, the next action stays in sight.
+            action = ("Weiter zu den Regeln", "Ergebnis zeigen")[step - 1]
+            parts = [page.get_by_role("button", name=action)]
+            if width == 1920:
+                parts += page.locator(".pl .db-card:visible").all()
+            for part in parts:
+                box = part.bounding_box()
                 assert box is not None and box["y"] + box["height"] <= height, (width, step, box)
             assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+@pytest.mark.usefixtures("planned")
+def test_look_switch_is_remembered_on_every_page(page, app_url: str) -> None:  # type: ignore[no-untyped-def]
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    ground = "getComputedStyle(document.documentElement).getPropertyValue('--ground').trim().toLowerCase()"
+    page.goto(app_url)
+    page.wait_for_selector(".tk-foot")
+    assert page.evaluate(ground) != "#ffffff"  # dark is the default
+    page.get_by_role("button", name="Helle Ansicht").click()
+    page.get_by_role("button", name="Dunkle Ansicht").wait_for()
+    for path in ("/", "/rechnen", "/ergebnis", "/info"):
+        page.goto(app_url + path)
+        page.wait_for_selector(".tk-foot")
+        assert page.evaluate(ground) == "#ffffff", path
+    page.get_by_role("button", name="Dunkle Ansicht").click()
+    page.get_by_role("button", name="Helle Ansicht").wait_for()
+    assert page.evaluate(ground) != "#ffffff"
+    assert errors == []
 
 
 def test_allowed_delay_decides_about_rail(page, app_url: str) -> None:  # type: ignore[no-untyped-def]

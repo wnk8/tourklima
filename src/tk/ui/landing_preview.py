@@ -71,6 +71,7 @@ def _markup(result: Result) -> str:
             "name": name,
             "values": [get(k) for _, get, _ in dashboard.METRICS],
             "delta": ["Vergleichsbasis" if key == "Ist" else dashboard.delta_text(label, get(k), get(ist)) for label, get, _ in dashboard.METRICS],
+            "tone": ["" if key == "Ist" else dashboard.tone(label, get(k), get(ist)) for label, get, _ in dashboard.METRICS],
             "months": [round(100 - 100 * v / peak, 2) for v in dashboard.month_values(result, key)],
         })  # fmt: skip
     outline = "".join(

@@ -20,17 +20,15 @@ from tk.ui import format as fmt
 from tk.ui.map_canvas import MapCanvas
 from tk.ui.map_view import RelationView, relations, short_name, start_colors, tour_scene
 from tk.ui.stop_table import stop_table_html
-from tk.ui.theme import FONT_BODY, MAP_LINES, SELECTION_COLORS, TOKENS
+from tk.ui.theme import FONT_BODY, MAP_LINES, SELECTION_COLORS, TOKENS, Themed
 
 MAX_ROUTES = len(SELECTION_COLORS)
 FONT = FONT_BODY
-CHART_TITLE = {"color": TOKENS["text"], "fontSize": 16, "fontWeight": 600}
+CHART_TITLE: Themed[Any] = Themed(lambda: {"color": TOKENS["text"], "fontSize": 16, "fontWeight": 600})
 """Titel im Diagramm: ECharts setzt ihn sonst dunkel auf den dunklen Grund."""
 
-OUTCOMES: tuple[tuple[str, str], ...] = (
-    ("Lkw einzeln", TOKENS["muted"]),
-    ("Sammeltour", MAP_LINES["lkw"][0]),
-    ("Bahn", MAP_LINES["bahn"][0]),
+OUTCOMES: Themed[str] = Themed(
+    lambda: {"Lkw einzeln": TOKENS["muted"], "Sammeltour": MAP_LINES["lkw"][0], "Bahn": MAP_LINES["bahn"][0]}
 )
 """Ziele im Sankey: Verbleib einer Sendung im Plan."""
 
@@ -86,7 +84,7 @@ def options_chart(series: list[tuple[str, str, RouteOptions]], metric: str) -> d
     return {
         "animation": False,
         "textStyle": {"fontFamily": FONT, "color": TOKENS["text"]},
-        "title": {"text": f"{unit} in % von Ist", "top": 0, "left": 0, "textStyle": CHART_TITLE},
+        "title": {"text": f"{unit} in % von Ist", "top": 0, "left": 0, "textStyle": dict(CHART_TITLE)},
         "legend": {
             "type": "scroll",
             "top": 30,
@@ -154,15 +152,15 @@ def sankey_chart(result: Result, scenario: str, sources: list[tuple[str, str, li
             counts[1] += d.in_touren
             counts[2] += d.bahn
         nodes.append({"name": name, "itemStyle": {"color": color}})
-        for (target, _), value in zip(OUTCOMES, counts, strict=True):
+        for target, value in zip(OUTCOMES, counts, strict=True):
             if value:
                 links.append({"source": name, "target": target, "value": value})
                 used.add(target)
-    nodes += [{"name": t, "itemStyle": {"color": c}} for t, c in OUTCOMES if t in used]
+    nodes += [{"name": t, "itemStyle": {"color": c}} for t, c in OUTCOMES.items() if t in used]
     return {
         "animation": False,
         "textStyle": {"fontFamily": FONT, "color": TOKENS["text"]},
-        "title": {"text": "Verbleib der Sendungen", "top": 0, "left": 0, "textStyle": CHART_TITLE},
+        "title": {"text": "Verbleib der Sendungen", "top": 0, "left": 0, "textStyle": dict(CHART_TITLE)},
         "tooltip": {"trigger": "item", ":valueFormatter": "v => v.toLocaleString('de-DE') + ' Sendungen'"},
         "series": [
             {

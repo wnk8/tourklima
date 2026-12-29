@@ -513,3 +513,13 @@ Umsetzung: Projektstand mit Dashboard, Startseite und Planer übertragen. Excel-
 
 Offen: Pastellfarben und neue Abstände sind ein Entwurf und nicht enthalten.
 Nachtrag Banner: Die README beginnt mit `docs/images/banner.png`, aufgenommen aus der Szene der Startseite. Es ersetzt dort das Bild `00_start.png`; die Datei bleibt.
+
+## Helle Ansicht, Fahrzeuge und GitHub Pages (29.12.2026)
+Auftrag: heller Modus ohne Pastell und Grün; Pastellfarben mit fester Bedeutung in der dunklen Ansicht; Abstände nach figma.com; kleine Fahrzeuge im Hero, höchstens drei, zufällig, nur vorwärts; kleine Animationen und Ortsnamen in der Bildfolge; neuer Text im Hero; Repository aktualisieren und über GitHub Pages aufrufbar machen.
+Vorgehen: Entwürfe in einer Kopie, Einbau nach Freigabe. Sicherung: `~/tourklima_Sicherungen/2026-12-29_vor_Hell_und_Fahrzeuge`, 375 Dateien, alle SHA-256 geprüft.
+Umsetzung: neu `docs/design-system/tk-light.css`; `theme.py` liefert Farben je Ansicht (Cookie `tk-mode`). Hero-Szene mit fünf Arten von Netzen. Bildfolge mit Beispielorten ab Karlsruhe; ein Ziel ist offen, bis geliefert ist; eigener Pausenknopf. Hero: "Muss das einzeln fahren?".
+GitHub Pages: neu `scripts/export_pages.py`. Die Demo zeigt Start, Übersicht der drei Pläne und So funktioniert's in beiden Ansichten. Planer, eigener Plan, Karte im Detail, Touren, Sendungen und Export fehlen dort, weil sie Python brauchen. Einzelne Sendungen sind nicht enthalten.
+Geänderte Regeln in `CLAUDE.md` und Design-Skill: zwei Ansichten statt nur "Nacht"; feste Bedeutung der Farben; bei 1440 x 900 muss im Ergebnis nur die Hauptreihe und im Planer nur die Hauptaktion ohne Scrollen sichtbar sein; die große Karte färbt zuerst nach Lkw und Bahn (Abweichung 11 in `tk-overrides.css`).
+Tests: Kontrast für beide Ansichten, neu für Schalter, Bildfolge und Beispielorte; im Snapshot der Kartenlinien änderten sich nur Farben. Kein Unterschied am Rechenkern gegenüber der Sicherung.
+Gates: ruff, mypy grün. pytest: 412 bestanden (362 im schnellen Lauf, 50 im Browser). Demo durchgeklickt, dunkel, hell und am Telefon. taste-skill und impeccable nicht ausgeführt.
+Offen: Lesbarkeit am echten Beamer. `src/tk/ui/journey.py` weiter ungenutzt, Löschen erst nach Bestätigung. Fachliche Prüfung durch ein Gruppenmitglied.

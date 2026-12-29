@@ -19,7 +19,7 @@ from tk.models import Result
 from tk.stops import StopLoad
 from tk.ui import format as fmt
 from tk.ui.map_canvas import DASHED, DOTTED, SOLID, Line, Point, Scene
-from tk.ui.theme import MAP_DIM, MAP_LINES, MAP_PAPER, START_COLORS, TOKENS
+from tk.ui.theme import MAP_LINES, MAP_PALETTE, START_COLORS, TOKENS, Themed
 
 ROAD_BULGE = 0.12
 """Bogenhöhe der Lkw-Linie (Anteil der Linienlänge); Bögen trennen Linien aus demselben Startort."""
@@ -27,7 +27,6 @@ RAIL_BULGE = 0.24
 """Bogenhöhe der Bahnlinie: weiter außen als Lkw, damit beide Linien einer Relation sichtbar bleiben."""
 ARC_POINTS = 16
 DIMMED_OPACITY = 0.4
-DIMMED_COLOR = MAP_DIM
 """Deckkraft nicht ausgewählter Linien, solange Routen ausgewählt sind."""
 
 
@@ -206,7 +205,7 @@ def line_specs(
             if chosen:
                 return chosen
             if picked:
-                return DIMMED_COLOR  # one light grey: overlapping lines never add up to a selected look
+                return MAP_PALETTE["dim"]  # one light grey: overlapping lines never add up to a selected look
             return by_start[rel.start] if color_by == "start" else MAP_LINES[kind][0]
 
         popup = _popup(rel, scenario)
@@ -240,11 +239,13 @@ def line_specs(
 CHANGE_TOLERANCE = 0.005
 """Unter 0,5 % Änderung der Lkw-km gilt eine Relation als unverändert (nur Darstellung)."""
 
-CHANGE_STYLES: dict[str, tuple[str, str, str]] = {
-    "weniger": (MAP_LINES["lkw"][0], "", "Lkw, weniger km"),
-    "gleich": (TOKENS["muted"], "2 6", "Lkw, unverändert, gepunktet"),
-    "mehr": (MAP_LINES["auswahl"][0], "", "Lkw, mehr km"),
-}
+CHANGE_STYLES: Themed[tuple[str, str, str]] = Themed(
+    lambda: {
+        "weniger": (TOKENS["good"], "", "Lkw, weniger km"),
+        "gleich": (TOKENS["muted"], "2 6", "Lkw, unverändert, gepunktet"),
+        "mehr": (MAP_LINES["auswahl"][0], "", "Lkw, mehr km"),
+    }
+)
 """Differenzansicht: Farbe, Muster und Text je Veränderungsklasse der Lkw-km."""
 
 
@@ -276,7 +277,7 @@ def diff_specs(
         popup = _popup(rel, scenario)
         road = arc(rel.lat1, rel.lon1, rel.lat2, rel.lon2, ROAD_BULGE)
         ghost = {
-            "color": DIMMED_COLOR if dim else TOKENS["muted"],
+            "color": MAP_PALETTE["dim"] if dim else TOKENS["muted"],
             "weight": _width(rel.lkw_km_ist, km_max),
             "opacity": DIMMED_OPACITY / 2 if dim else 0.22,
         }
@@ -285,7 +286,7 @@ def diff_specs(
         if rel.lkw_km_plan > 0:
             color, pattern, _ = CHANGE_STYLES[change_class(rel.lkw_km_ist, rel.lkw_km_plan)]
             opts: dict[str, object] = {
-                "color": DIMMED_COLOR if dim else color,
+                "color": MAP_PALETTE["dim"] if dim else color,
                 "weight": _width(rel.lkw_km_plan, km_max),
                 "dashArray": pattern,
                 "opacity": opacity,
@@ -293,7 +294,7 @@ def diff_specs(
             specs.append((road, opts, popup, rel.key))
         if rel.n_bahn > 0:
             opts = {
-                "color": DIMMED_COLOR if dim else bahn,
+                "color": MAP_PALETTE["dim"] if dim else bahn,
                 "weight": _width(rel.lkw_km_bahn, km_max),
                 "dashArray": dash,
                 "opacity": opacity,
@@ -349,7 +350,7 @@ def svg_network(
     parts = [
         f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Knoten-Kanten-Ansicht">'
     ]
-    parts.append(f'<rect width="{width}" height="{height}" fill="{MAP_PAPER}"/>')
+    parts.append(f'<rect width="{width}" height="{height}" fill="{MAP_PALETTE["paper"]}"/>')
     for coords, opts, popup, _key in line_specs(result, scenario, side, color_by, start, highlight):
         points = " ".join(f"{x:.1f},{y:.1f}" for x, y in (xy(lat, lon) for lat, lon in coords))
         dash = opts.get("dashArray", "")

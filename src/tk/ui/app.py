@@ -139,7 +139,7 @@ def months_chart(counts: list[int]) -> dict[str, Any]:
         **base, "legend": {"show": False},
         **dashboard._axes([m[:3] for m in MONTHS], dashboard.nice_top(max(counts)), "", hideOverlap=True),
         "grid": {"left": 44, "right": 4, "top": 14, "bottom": 24},
-        "series": [{"type": "bar", "data": counts, "barMaxWidth": 18, "itemStyle": {"color": TOKENS["text"], "borderRadius": [3, 3, 0, 0]}}],
+        "series": [{"type": "bar", "data": counts, "barMaxWidth": 18, "itemStyle": {"color": TOKENS["act"], "borderRadius": [3, 3, 0, 0]}}],
     }  # fmt: skip
 
 
@@ -246,12 +246,12 @@ class Page:
             with ui.element("div").classes("rs-actions"):
                 self.next_btn = (
                     ui.button("Weiter zu den Regeln", on_click=lambda: self.go(2))
-                    .props("unelevated no-caps color=white text-color=ink")
+                    .props("unelevated no-caps color=act text-color=ink")
                     .classes("tk-cta")
                 )
                 self.result_btn = (
                     ui.button("Ergebnis zeigen", on_click=self.go_results)
-                    .props("unelevated no-caps color=white text-color=ink")
+                    .props("unelevated no-caps color=act text-color=ink")
                     .classes("tk-cta")
                 )
 
@@ -419,7 +419,7 @@ class Page:
                         "Andere Datei wählen oder die Daten aufteilen.",
                     ),
                 )
-                .props('accept=".csv,.txt,.xlsx" flat bordered color=transparent text-color=white')
+                .props('accept=".csv,.txt,.xlsx" flat bordered color=transparent text-color=dark')
                 .classes("w-full")
             )
             self.paste_area = (
@@ -509,7 +509,7 @@ class Page:
             unit = fmt.display_unit(base.meta[name].unit)
             with box:
                 slider = ui.slider(min=0, max=top, step=step, value=min(num.value or 0, top)).props(
-                    f'label color=white label-text-color=ink aria-label="{RULE_LABELS[name]}, Regler in {unit}"'
+                    f'label color=act label-text-color=ink aria-label="{RULE_LABELS[name]}, Regler in {unit}"'
                 )
                 slider.on("change", lambda e: num.set_value(float(e.args)))
             hint.move(box)
@@ -873,19 +873,19 @@ CSS = """
 .pl .rs-actions .q-btn { min-height: 44px; padding-inline: 20px; font-weight: 600; }
 .pl .rs-head { min-height: 48px; }
 .pl-src { line-height: 0; margin: 0 2px 0 6px; }
-.pl-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); min-height: clamp(420px, calc(100dvh - var(--nav-h) - 210px), 760px); }
+.pl-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); min-height: clamp(420px, calc(100dvh - var(--nav-h) - 210px), 748px); }
 .pl-right { display: grid; grid-template-rows: minmax(210px, 1.35fr) minmax(170px, 1fr); gap: var(--gap); min-width: 0; }
 .pl-panel { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; width: 100%; }
 .pl-foot { margin-top: auto; }
 .pl-peek .tk-peek :is(th, td) { padding-block: clamp(6px, 1vh, 11px); }
 .pl-peek .tk-peek tbody tr { border-top: 1px solid var(--line); }
 .pl .tk-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pl-start { cursor: default; } .pl-start:hover { background: none; }
+.pl-start { cursor: default; } .pl-start .db-rel-bar::before { background: var(--plan-2); } .pl-start:hover { background: none; }
 .pl-rules { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 .pl-rules .tk-rule { padding: 14px 0 6px; margin: 0; }
 .pl-far { margin: 2px 0 6px; font-size: var(--text-sm); color: var(--text-soft); } .pl-far b { color: var(--text); font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
-.pl-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; width: 100%; }
-.pl-road { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 16px; }
+.pl-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px var(--gap); width: 100%; }
+.pl-road { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 24px; }
 .pl :is(.tk-segment, .q-btn-toggle) { background: var(--canvas); }
 @media (max-width: 1099px) { .pl-main, .pl-rules { grid-template-columns: minmax(0, 1fr); } .pl-rules .db-chart { min-height: 260px; } .pl-more { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 899px) { .pl .db-row:not(.is-model) > .db-card:not(.db-map) { height: auto; } }
