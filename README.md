@@ -5,7 +5,7 @@
 
 # tourklima: Transportplanung, die Fahrten bündelt
 
-**[Demo im Browser öffnen](https://wnk8.github.io/Transportoptimierung/)**, ohne Installation. Sie zeigt Startseite, Ergebnis der Beispieldaten und alle Erklärungen. Eigene Sendungen und Regeln rechnet nur die [installierte App](#installation-in-unter-10-minuten), denn GitHub Pages führt kein Python aus.
+**[Demo im Browser öffnen](https://wnk8.github.io/tourklima/)**, ohne Installation. Sie zeigt Startseite, Ergebnis der Beispieldaten und alle Erklärungen. Eigene Sendungen und Regeln rechnet nur die [installierte App](#installation-in-unter-10-minuten), denn GitHub Pages führt kein Python aus.
 
 tourklima ist eine Web-App für die Transportplanung. Sie nimmt eine Liste von Sendungen (Datum, Start, Ziel, Gewicht) und rechnet aus, wie viel CO₂e, Kosten und Lkw-Kilometer drei verschiedene Pläne verursachen:
 
@@ -129,8 +129,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh          # macOS, Linux
 # Windows (PowerShell): powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 # 2. Projekt holen und Pakete installieren
-git clone https://github.com/wnk8/Transportoptimierung.git
-cd Transportoptimierung
+git clone https://github.com/wnk8/tourklima.git
+cd tourklima
 uv sync
 
 # 3. Excel-Mappen nach data/excel kopieren (sie liegen nicht im Repository)

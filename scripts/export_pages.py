@@ -8,7 +8,7 @@ Planner, own plans, exports and the areas below the overview need Python and are
 exported: only the overview of the result is recorded, which holds totals and sums per relation and month.
 
 Usage (the app must run with the Excel workbook):
-    python scripts/export_pages.py http://127.0.0.1:8091 build/pages Transportoptimierung
+    python scripts/export_pages.py http://127.0.0.1:8091 build/pages tourklima
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from tk.explain import SPEC
 from tk.ui.info_page import TABS
 from tk.ui.theme import FONT_DIR
 
-REPO = "https://github.com/wnk8/Transportoptimierung"
+REPO = "https://github.com/wnk8/tourklima"
 INSTALL = f"{REPO}#installation-in-unter-10-minuten"
 PLANS = {"Ist": "ergebnis/einzelversand/", "M2": "ergebnis/buendelung/", "M3": "ergebnis/"}
 LOOKS = {"dark": "", "light": "hell/"}
