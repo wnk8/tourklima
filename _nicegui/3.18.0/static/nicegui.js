@@ -495,7 +495,7 @@ function createApp(elements, options) {
           document.getElementById("popup").ariaHidden = false;
         },
         load_js_components: async (msg) => {
-          const urls = msg.components.map((c) => `${options.prefix}/Transportoptimierung/_nicegui/${options.version}/components/${c.key}`);
+          const urls = msg.components.map((c) => `${options.prefix}/tourklima/_nicegui/${options.version}/components/${c.key}`);
           const imports = await Promise.all(urls.map((url) => import(url)));
           msg.components.forEach((c, i) => app.component(c.tag, imports[i].default));
         },
