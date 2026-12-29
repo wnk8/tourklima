@@ -1,6 +1,11 @@
-![tourklima: Gleiche Fracht. Weniger Fahrten. Punktkarte von Deutschland mit Fahrten ab drei Startorten](docs/images/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/banner_hell.png">
+  <img src="docs/images/banner.png" alt="tourklima: Muss das einzeln fahren? Punktkarte von Deutschland mit Fahrten ab mehreren Startorten">
+</picture>
 
 # tourklima: Transportplanung, die Fahrten bündelt
+
+**[Demo im Browser öffnen](https://wnk8.github.io/Transportoptimierung/)**, ohne Installation. Sie zeigt Startseite, Ergebnis der Beispieldaten und alle Erklärungen. Eigene Sendungen und Regeln rechnet nur die [installierte App](#installation-in-unter-10-minuten), denn GitHub Pages führt kein Python aus.
 
 tourklima ist eine Web-App für die Transportplanung. Sie nimmt eine Liste von Sendungen (Datum, Start, Ziel, Gewicht) und rechnet aus, wie viel CO₂e, Kosten und Lkw-Kilometer drei verschiedene Pläne verursachen:
 
@@ -36,7 +41,7 @@ Die Prozentwerte gelten gegen den Einzelversand. Der Datensatz enthält auch 621
 
 ## So benutzt du die App
 
-Der kürzeste Weg: auf der Startseite **Jetzt testen** klicken. Die App lädt die Beispieldaten, rechnet alle drei Pläne und öffnet das Ergebnis.
+Der kürzeste Weg: auf der Startseite **Jetzt testen** klicken. Die App lädt die Beispieldaten und führt durch den Planer zum Ergebnis.
 
 Mit eigenen Sendungen geht es über den **Planer**. Er führt in zwei Schritten zum Ergebnis, erst Sendungen, dann Regeln:
 
@@ -56,15 +61,21 @@ Die App hat vier Seiten. Start, Planer und So funktioniert's stehen in der Kopfz
 
 ### Start
 
-Zeigt beim Scrollen, wie aus sechs Einzelfahrten eine Tour wird und die Bahn lange Strecken übernimmt. Darunter stehen eine bedienbare Vorschau des Dashboards mit den Beispieldaten und die drei Schritte zum Ergebnis.
+Zeigt beim Scrollen, wie aus sechs Einzelfahrten eine Tour wird und die Bahn lange Strecken übernimmt. Darunter stehen eine bedienbare Vorschau des Dashboards mit den Beispieldaten und die drei Schritte zum Ergebnis. Kleine Lkw, Sprinter und Züge zeigen, wie jeder Plan liefert; Orte und Sendungen dieser Karte sind ausgedacht. Oben rechts wechselst du zwischen dunkler und heller Ansicht, der Browser merkt sich die Wahl.
 
-![Startseite: Vorschau des Dashboards mit den Beispieldaten](docs/images/06_szenarien.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/06_szenarien_hell.png">
+  <img src="docs/images/06_szenarien.png" alt="Startseite: Vorschau des Dashboards mit den Beispieldaten">
+</picture>
 
 ### Ergebnis
 
 Ein Dashboard: Oben wählst du einen der drei Pläne, alle Zahlen, Diagramme und Karten folgen. Links stehen die Bereiche. Die Übersicht zeigt auf einen Blick CO₂e, Kosten, Lkw-Kilometer und Servicegrad mit der Änderung gegen den Einzelversand, die Transportwege, den Vergleich der drei Pläne, CO₂e je Monat und die Relationen mit der größten Einsparung. Ein Klick auf eine Relation hebt sie auf der Karte hervor.
 
-![Ergebnis: Dashboard mit Kennzahlen, Karte und Diagrammen](docs/images/01_uebersicht.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/01_uebersicht_hell.png">
+  <img src="docs/images/01_uebersicht.png" alt="Ergebnis: Dashboard mit Kennzahlen, Karte und Diagrammen">
+</picture>
 
 Weiter unten stehen alle Pläne als Liste. Mit zwei Reglern, „Bahn ab“ und „Bündeln bei Auslastung unter“, baust du einen eigenen Plan, der sofort mitgerechnet wird. Bis zu drei eigene Pläne lassen sich merken; die Regeln im Planer bleiben dabei unverändert.
 
@@ -193,7 +204,7 @@ Die Abnahme ist bestanden, wenn alle Tests grün sind. Dabei weichen Kennzahlen 
 
 ## Design
 
-Alle Seiten teilen einen Stil: fast schwarzer Grund, eine Flächenfarbe für alle Karten und Landkarten, weiße Schrift in Montserrat, fast eckige Formen, wenige Elemente. Was gewählt ist, trägt einen weißen Rahmen oder Unterstrich. Tangerine steht nur für die eine Hauptaktion auf Startseite und Planer. Das Ergebnis kommt ohne Orange aus: Der gewählte Plan und Lkw sind weiß, die Bahn ist hellblau und gestrichelt. Sein Aufbau folgt dem Main Dashboard von Horizon UI. Vorbild für die Anmutung ist quantum-systems.com; übernommen sind keine Bilder, Texte oder Dateien. Auf der Startseite falten sich Einzelfahrten auf einem Punktfeld von Deutschland zu Touren und Bahnstrecken; das Netz ist frei erfunden, die Bewegung lässt sich anhalten.
+Alle Seiten teilen einen Stil: eine Flächenfarbe für alle Karten und Landkarten, Schrift in Montserrat, fast eckige Formen, wenige Elemente. Es gibt zwei Ansichten. Dunkel ist Standard: fast schwarzer Grund, gewählter Plan und Lkw weiß, die Bahn hellblau und gestrichelt, besser als der Einzelversand mint, schlechter rosa. Hell: weißer Grund, ein leuchtendes Blau führt, Rot heißt schlechter. Der Aufbau des Ergebnisses folgt dem Main Dashboard von Horizon UI. Vorbild für die Anmutung sind quantum-systems.com und für Abstände und helle Ansicht figma.com; übernommen sind keine Bilder, Texte oder Dateien. Auf der Startseite falten sich Einzelfahrten auf einem Punktfeld von Deutschland zu Touren und Bahnstrecken; das Netz ist frei erfunden, die Bewegung lässt sich anhalten.
 
 Die Schrift wächst von 1440 bis 1920 px mit, damit die Demo am Beamer auch hinten im Raum lesbar ist. Bilder vor und nach der Überarbeitung (links vorher, rechts nachher, bei 390, 1440 und 1920 px) liegen in [docs/images/vorher_nachher](docs/images/vorher_nachher).
 

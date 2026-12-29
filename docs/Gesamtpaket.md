@@ -370,7 +370,7 @@ Vier Seiten mit derselben Kopfzeile über die volle Breite: links Wortmarke „T
 
 ```
 /            START
-             Gleiche Fracht. Weniger Fahrten.      | bewegte Szene, frei erfunden        ( Jetzt testen )
+             Muss das einzeln fahren?              | bewegte Szene, frei erfunden        ( Jetzt testen )
              Dieselben Sendungen, drei Pläne       | Bildfolge, folgt dem Scrollen
              Das Ergebnis auf einen Blick          | Vorschau des Dashboards, Beispieldaten
              So entsteht der Plan: 1 | 2 | 3       ( Eigene Sendungen planen )

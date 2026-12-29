@@ -268,7 +268,9 @@ class RelationPanel:
                 item = ui.element("button").classes("tk-rel").props('type="button"')
                 item._props["data-rel"] = rel.key
                 item._props["title"] = name
-                item.style(f"--c:{colors[rel.start]}")
+                by_start = self.area.view.color_by.value == "start"
+                carrier = MAP_LINES["bahn" if way == "Bahn" else "lkw"][0]
+                item.style(f"--c:{colors[rel.start] if by_start else carrier}")
                 kg = rel.co2_ist if ist else rel.co2_plan - rel.co2_ist
                 cells = [
                     "<i aria-hidden='true'></i>",
@@ -278,7 +280,8 @@ class RelationPanel:
                     f"<em>{fmt.number(kg)}<small> kg</small></em>",
                 ]
                 if not ist:
-                    cells.append(f"<span>{fmt.percent(delta, 0) if delta is not None else ''}</span>")
+                    mood = "" if delta is None or abs(delta) < 0.0005 else "is-good" if delta < 0 else "is-bad"
+                    cells.append(f"<span class='{mood}'>{fmt.percent(delta, 0) if delta is not None else ''}</span>")
                 with item:
                     ui.html("".join(cells), sanitize=False).classes("tk-rel-row")
                 item.on("click", lambda _e, key=rel.key: self.area.select_relation(key))
@@ -397,8 +400,8 @@ class MapView:
                 ui.label("Farbe nach").classes("tk-label")
                 self.color_by = components.Segment(
                     {"start": "Startort", "szenario": "Verkehrsträger"},
-                    "start",
-                    lambda _: self.render(),
+                    "szenario",
+                    lambda _: self.recolor(),
                     "Farbe nach",
                 )
                 ui.button("Straße gegen Luftlinie", on_click=on_road).props("flat no-caps").classes("tk-link")
@@ -472,7 +475,16 @@ class MapView:
         rel = next((r for r in relations(result, "Ist") if fold(r.key) == fold(self.focus or "")), None)
         if rel is None:
             return self.highlight
-        return {rel.key: self.highlight.get(rel.key) or start_colors(relations(result, "Ist"))[rel.start]}
+        if self.color_by.value == "start":
+            own = start_colors(relations(result, "Ist"))[rel.start]
+        else:
+            now = next((r for r in relations(result, self.scenario) if r.key == rel.key), rel)
+            own = MAP_LINES["bahn" if self.scenario == "M3" and now.lkw_km_plan < 0.5 else "lkw"][0]
+        return {rel.key: self.highlight.get(rel.key) or own}
+
+    def recolor(self) -> None:
+        self.render()
+        self._on_start()
 
     def render(self, fit: bool = False) -> None:
         if self.result is None:
@@ -483,6 +495,9 @@ class MapView:
         rails = rail_geometry(result, shared_network()) if real else {}
         color_by, marked = str(self.color_by.value), self._marked(result)
         scene = relation_scene(result, self.scenario, mode, roads, color_by, self.start, marked, rails)
+        if color_by != "start":
+            for point in scene.points:
+                point.color = TOKENS["text"]
         if self.canvas.supported:
             self.canvas.show(scene, fit)
         else:

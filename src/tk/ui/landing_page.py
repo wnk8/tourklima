@@ -15,6 +15,7 @@ from pathlib import Path
 from nicegui import ui
 
 from tk.ui import landing_preview, landing_scene
+from tk.ui.brand import BRAND
 from tk.ui.icons import icon
 from tk.ui.layout import end, main_area, nav
 from tk.ui.state import Session
@@ -34,6 +35,18 @@ SCENARIOS = (
      "Zwei per Bahn, vier in einer Tour"),
 )  # fmt: skip
 """Die drei Szenarien: Name, Erklärung, kurzer allgemeiner Fall."""
+
+PLACES = {
+    "hub": ("Karlsruhe", 8.40, 49.01, "left"),
+    "n0": ("Köln", 6.96, 50.94, "left"),
+    "n1": ("Münster", 7.63, 51.96, "left"),
+    "f0": ("Hamburg", 9.99, 53.55, "right"),
+    "f1": ("Berlin", 13.40, 52.52, "right"),
+    "n2": ("Leipzig", 12.37, 51.34, "right"),
+    "n3": ("München", 11.58, 48.14, "right"),
+    "term": ("Hannover", 9.73, 52.37, "left"),
+}
+"""Beispielorte der Bildfolge: Name, Länge, Breite, Seite der Beschriftung. Die sechs Sendungen sind ausgedacht."""
 
 STEPS = (
     ("Sendungen laden", "Datei hochladen, Zeilen einfügen oder einzeln eingeben. Jede Zeile wird geprüft."),
@@ -110,20 +123,20 @@ class LandingPage:
             ui.html(landing_scene.markup(), sanitize=False).classes("lp-scene-box")
             with ui.element("div").classes("lp-hero-text"):
                 ui.html(
-                    '<span class="lp-line"><span>Gleiche Fracht.</span></span> '
-                    '<span class="lp-line"><span>Weniger Fahrten.</span></span>',
+                    '<span class="lp-line"><span>Muss das</span></span> '
+                    '<span class="lp-line"><span>einzeln fahren?</span></span>',
                     tag="h1",
                     sanitize=False,
                 ).classes("lp-h1")
                 ui.html(
-                    'Sendungen bündeln, lange Strecken auf die Bahn legen und CO<span class="tk-sub2">2</span>e, '
-                    "Kosten und Servicegrad vergleichen.",
+                    f"{BRAND} packt Sendungen zusammen, setzt lange Strecken auf die Bahn "
+                    "und zeigt, was das spart und was es kostet.",
                     tag="p",
                     sanitize=False,
                 ).classes("lp-lead tk-reveal").style("--delay:350ms")
                 self.sample_btn = (
                     ui.button("Jetzt testen", on_click=self.start_sample)
-                    .props("unelevated no-caps color=white text-color=ink")
+                    .props("unelevated no-caps color=act text-color=ink")
                     .classes("lp-action is-plain tk-cta tk-reveal")
                     .style("--delay:480ms")
                 )
@@ -142,11 +155,18 @@ class LandingPage:
             f'<p class="lp-plan-ex">{E(example)}</p></div></div></li>'
             for name, text, example in SCENARIOS
         )
+        places = {
+            key: [name, *landing_scene.project(lon, lat), side]
+            for key, (name, lon, lat, side) in PLACES.items()
+        }
+        data = E(json.dumps(places, ensure_ascii=False))
         return (
             '<section class="lp-story" aria-labelledby="lp-plans-h"><div class="lp-frame lp-stage"><div class="lp-story-text">'
             f'<h2 id="lp-plans-h" class="lp-h2 lp-say">{words}</h2><ol class="lp-plans">{items}</ol></div>'
-            '<canvas class="lp-morph" role="img" aria-label="Karte: Sechs Einzelfahrten werden zu einer Tour, '
-            'danach übernimmt die Bahn die beiden langen Strecken"></canvas></div></section>'
+            '<canvas class="lp-morph" role="img" aria-label="Ab Karlsruhe: Sechs Einzelfahrten werden zu einer Tour, '
+            f'danach übernimmt die Bahn die langen Strecken nach Hamburg und Berlin" data-places="{data}"></canvas>'
+            f'<button type="button" class="lp-pause lp-pause-map" aria-label="Fahrten anhalten">{icon("pause", "md")}{icon("play", "md")}</button>'
+            "</div></section>"
         )
 
     # ---------- Vorschau des Dashboards ----------
@@ -222,19 +242,20 @@ CSS = """
 @keyframes lp-up { from { transform: translateY(110%); } to { transform: none; } }
 .lp-lead { max-width: 34ch; margin-top: 28px !important; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.5; color: var(--text-soft); }
 .lp-action.q-btn { margin-top: 40px; min-height: 56px; padding: 8px 28px; border-radius: 4px; font-size: var(--text-lg); font-weight: 600; letter-spacing: 0; }
-.lp-action.is-plain.q-btn { background: var(--text) !important; color: var(--ground) !important; }
+.lp-action.is-plain.q-btn { background: var(--act) !important; color: var(--ground) !important; }
 .lp-action.is-plain.q-btn .q-focus-helper { background: transparent !important; }
 .lp-action.is-plain.q-btn:hover { background: var(--text-soft) !important; }
 .lp-pause-box { position: absolute; right: var(--m); bottom: 24px; }
 .lp-pause { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px;
   background: transparent; color: var(--text); cursor: pointer; transition: background-color var(--motion-fast); }
 .lp-pause:hover { background: var(--line); }
+.lp-pause-map { position: absolute; right: var(--m); bottom: calc(var(--tabbar-h) + 24px); }
 .lp-pause > :nth-child(2), .lp-pause.is-paused > :nth-child(1) { display: none; }
 .lp-pause.is-paused > :nth-child(2) { display: block; }
 
 /* Story: the stage stays while the page scrolls; the map rebuilds itself from trips to a tour to rail (FLOW). */
 .lp-story { position: relative; height: 330vh; font-size: var(--text-base); }
-.lp-stage { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4vw; align-items: center; overflow: hidden; padding-top: var(--nav-h); }
+.lp-stage { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4.17vw, 80px); align-items: center; overflow: hidden; padding-top: var(--nav-h); }
 .lp-say span { color: var(--line-strong); transition: color 500ms ease-out; }
 .lp-say span.is-lit { color: var(--text); }
 .lp-morph { width: 100%; height: calc(100svh - var(--nav-h) - 32px); display: block; }
@@ -250,9 +271,9 @@ CSS = """
 .lp .lp-plan-ex { color: var(--text); font-weight: 600; }
 
 /* Preview: the window rises out of the page and turns flat while it scrolls in. */
-.lp-show { padding-top: clamp(40px, 5vw, 88px); padding-bottom: clamp(56px, 6vw, 112px); }
+.lp-show { padding-top: clamp(56px, 8.33vw, 150px); padding-bottom: 0; overflow-x: clip; }
 .lp-tilt { --p: 1; perspective: 1500px; margin: clamp(28px, 3vw, 52px) 0 0; }
-.lp-win { container-type: inline-size; padding: clamp(14px, 1.5vw, 24px); border-radius: 6px; background: var(--ground); border: 1px solid var(--line); font-size: var(--text-sm);
+.lp-win { container-type: inline-size; padding: clamp(14px, 2.2vw, 36px); border-radius: 6px; background: var(--ground); border: 1px solid var(--line); font-size: var(--text-sm);
   transform-origin: 50% 0; transform: translateY(calc((1 - var(--p)) * 90px)) rotateX(calc((1 - var(--p)) * 26deg)) scale(calc(0.86 + 0.14 * var(--p))); opacity: calc(0.25 + 0.75 * var(--p)); }
 .lw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
 .lw-head strong { font-size: clamp(17px, 1.3vw, 21px); font-weight: 500; }
@@ -262,16 +283,17 @@ CSS = """
 .lw-plans button:hover { background: var(--surface); }
 .lw-plans button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
 .lw-plans button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.lw-card { padding: 14px 18px; background: var(--bg); border-radius: 6px; min-width: 0; }
+.lw-card { padding: clamp(14px, 1.4vw, 24px); background: var(--bg); border-radius: 6px; min-width: 0; }
 .lw-card h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; line-height: 1.4; }
-.lw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.lw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 1.67vw, 28px); margin: clamp(14px, 1.67vw, 28px) 0; }
 .lw-tile { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; }
 .lw-tile span { grid-column: 1 / -1; color: var(--text-soft); }
 .lw-tile b { font-size: clamp(18px, 1.5vw, 25px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lw-tile em { font-style: normal; font-weight: 600; white-space: nowrap; }
+.lw-tile em.is-good { color: var(--good); } .lw-tile em.is-bad { color: var(--bad); }
 .lw-tile em.is-quiet { font-weight: 400; color: var(--muted); }
-.lw-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-.lw-side { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-width: 0; }
+.lw-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: clamp(14px, 1.67vw, 28px); }
+.lw-side { display: grid; grid-template-rows: auto 1fr; gap: clamp(14px, 1.67vw, 28px); min-width: 0; }
 .lw-map { position: relative; } .lw-map h3 { position: absolute; }
 .lw-map svg { display: block; width: 100%; height: clamp(300px, 29vw, 480px); }
 @container (max-width: 520px) { .lw-map { overflow: hidden; } .lw-map svg { width: 527px; height: 340px; margin: 22px 0 0 calc(50% - 263px); } }
@@ -285,14 +307,14 @@ CSS = """
 .lw-bars li { display: grid; grid-template-columns: 1fr auto; gap: 6px; color: var(--text-soft); }
 .lw-bars i { grid-column: 1 / -1; height: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .lw-bars i::before { content: ""; display: block; width: var(--w); height: 100%; background: var(--line-strong); transition: background-color 500ms; }
-.lw-bars li.is-on { color: var(--text); } .lw-bars li.is-on i::before { background: var(--text); }
+.lw-bars li.is-on { color: var(--text); } .lw-bars li.is-on i::before { background: var(--act); }
 .lw-months { display: flex; flex-direction: column; } .lw-months svg { flex: 1; width: 100%; min-height: 90px; margin-top: 14px; overflow: visible; }
 .lw-months svg * { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.lw-grid { stroke: var(--line); } .lw-ist { stroke: var(--line-strong); stroke-width: 2; } .lw-now { stroke: var(--text); stroke-width: 2.5; }
+.lw-grid { stroke: var(--line); } .lw-ist { stroke: var(--line-strong); stroke-width: 2; } .lw-now { stroke: var(--act); stroke-width: 2.5; }
 
 /* Three steps: one line runs through them with the scroll. */
-.lp-how { padding-top: clamp(40px, 4vw, 72px); padding-bottom: clamp(48px, 5vw, 96px); font-size: var(--text-base); }
-.lp-steps { --p: 0; position: relative; list-style: none; margin: clamp(28px, 3vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.lp-how { padding-top: clamp(56px, 8.33vw, 150px); padding-bottom: clamp(48px, 5.55vw, 100px); font-size: var(--text-base); }
+.lp-steps { --p: 0; position: relative; list-style: none; margin: clamp(28px, 3vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(32px, 4.17vw, 80px); }
 .lp-steps::before, .lp-steps::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--line); }
 .lp-steps::after { background: var(--text); transform-origin: left; transform: scaleX(var(--p)); }
 .lp-step { padding-top: 24px; opacity: 0.35; transform: translateY(14px); transition: opacity 600ms ease-out, transform 700ms var(--ease-out); }
@@ -303,7 +325,7 @@ CSS = """
 .lp-standards a { color: var(--text); font-weight: 600; text-underline-offset: 4px; }
 
 /* Own shipments: one sentence, one action. */
-.lp-cta { padding-top: 0; padding-bottom: clamp(56px, 6vw, 112px); font-size: var(--text-base); }
+.lp-cta { padding-top: 0; padding-bottom: clamp(56px, 8.33vw, 150px); font-size: var(--text-base); }
 .lp-cta-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: clamp(24px, 3vw, 56px); background: var(--bg); border-radius: 6px; }
 .lp-cta-line { margin-top: 10px; color: var(--text-soft); }
 .lp-cta .lp-action.q-btn { margin-top: 0; min-height: 52px; font-size: var(--text-base); }
@@ -340,7 +362,7 @@ CSS = """
 @media (prefers-reduced-motion: reduce) {
   .tk-js .lp .tk-inview:not(.is-in) { opacity: 1; transform: none; }
   .lp-story { height: auto; } .lp-stage { position: relative; }
-  .lp-pause-box { display: none; }
+  .lp-pause-box, .lp-pause-map { display: none; }
 }
 """
 
@@ -351,20 +373,47 @@ FLOW = """<script>
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), soft = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
   const mix = (a, b, t) => a + (b - a) * t, mixP = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 
-  // ----- story: six made-up shipments from one depot -----
-  const hub = [-130, -235], n0 = [-232, -30], n1 = [-190, 95], f0 = [-15, 262], f1 = [212, 150], n2 = [118, -60], n3 = [92, -335], term = [45, 150];
-  const legs = [[n0, hub, hub, hub], [n1, hub, n0, n0], [f0, hub, n1, term], [f1, hub, f0, term], [n2, hub, f1, n1], [n3, hub, n2, n2], [hub, n3, n3, n3]];
+  // A path with its running length: a vehicle keeps its speed and each of its parts follows the line.
+  const gapOf = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function track(pts) { const sum = [0]; for (let i = 1; i < pts.length; i++) sum.push(sum[i - 1] + gapOf(pts[i - 1], pts[i])); return {pts, sum, len: sum[sum.length - 1]}; }
+  function spotOn(t, s) { let i = 1; while (i < t.sum.length - 1 && t.sum[i] < s) i++; return mixP(t.pts[i - 1], t.pts[i], (s - t.sum[i - 1]) / (t.sum[i] - t.sum[i - 1] || 1)); }
+  const bow = (a, b, bend) => { const lift = bend * gapOf(a, b), out = []; for (let k = 0; k <= 24; k++) { const f = k / 24, q = mixP(a, b, f); out.push([q[0], q[1] + 4 * lift * f * (1 - f)]); } return out; };
+
+  // ----- story: six made-up shipments from one depot; small vehicles show how each plan delivers them -----
+  // Parts of a vehicle from front to back, seen from above: length, width, gap to the part before, colour.
+  const FLEET = { lorry: [[9, 13, 0, 'cab'], [24, 14, 1.5, 'tour']], van: [[6, 11, 0, 'cab'], [13, 11, 0, 'tour']],
+    train: [[20, 12, 0, 'cab'], [18, 12, 3, 'wagon'], [18, 12, 3, 'wagon'], [18, 12, 3, 'wagon']] };
+  // One loop per plan: who drives which way and when, and when each stop has its goods. Never more than three at a time.
+  function loops({hub, n0, n1, f0, f1, n2, n3, term}) {
+    const ride = (kind, pts, from, v) => { const t = track(pts); return {kind, t, from, v, end: from + t.len / v}; };
+    const loop = (rides, got) => ({rides, got, until: Math.max(...rides.map((r) => r.end)) + 1.8});
+    const passed = (r, stops) => stops.map((p, i) => [p, r.from + r.t.sum[i + 1] / r.v]);
+    const singles = []; [n0, f1, n3, n1, n2, f0].forEach((p, i) => singles.push(ride(['van', 'lorry', 'van', 'lorry', 'van', 'lorry'][i], bow(hub, p, 0.16), i < 3 ? 0.5 + i * 0.35 : singles[i - 3].end + 0.35, 170)));
+    const round = [n0, n1, f0, f1, n2, n3], tour = ride('lorry', [hub, ...round, hub], 0.5, 230);
+    const near = [n0, n1, n2, n3], rail = ride('train', [hub, term], 0.5, 160), rest = ride('lorry', [hub, ...near, hub], 1.1, 200), last = [f0, f1].map((p) => ride('van', [term, p], rail.end + 0.3, 150));
+    return [loop(singles, [n0, f1, n3, n1, n2, f0].map((p, i) => [p, singles[i].end])), loop([tour], passed(tour, round)),
+      loop([rail, rest, ...last], [...passed(rest, near), [f0, last[0].end], [f1, last[1].end]])];
+  }
   function story(section) {
     const canvas = section.querySelector('.lp-morph'), g = canvas.getContext('2d'), list = section.querySelector('.lp-plans'), items = [...section.querySelectorAll('.lp-plan')];
-    const {colours: c, de} = JSON.parse(document.querySelector('.lp-scene').dataset.scene);
+    const places = JSON.parse(canvas.dataset.places), spots = Object.fromEntries(Object.entries(places).map(([key, [, x, y]]) => [key, [x, y]]));
+    const {hub, n0, n1, f0, f1, n2, n3, term} = spots, plans = loops(spots), button = section.querySelector('.lp-pause-map');
+    const legs = [[n0, hub, hub, hub], [n1, hub, n0, n0], [f0, hub, n1, term], [f1, hub, f0, term], [n2, hub, f1, n1], [n3, hub, n2, n2], [hub, n3, n3, n3]];
+    let plan = 0, clock = 0, last = 0, paused = false;
+    button.addEventListener('click', () => { paused = !paused; last = 0; button.classList.toggle('is-paused', paused); button.setAttribute('aria-label', paused ? 'Fahrten abspielen' : 'Fahrten anhalten'); dispatchEvent(new Event('scroll')); });
+    const {colours: {story: c}, de} = JSON.parse(document.querySelector('.lp-scene').dataset.scene);
     let W = 0, H = 0;
     const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; canvas.width = W * d; canvas.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); };
     size();
-    return { el: section, resize: size, draw(top) {
+    return { el: section, resize: size, live: () => !still && !paused, draw(top) {
       const run = section.offsetHeight - innerHeight, p = still ? 1 : clamp(-top / Math.max(run, 1)), enter = still ? 1 : soft(1 - top / innerHeight * 1.15);
       const t = soft((p - 0.18) / 0.24) + soft((p - 0.56) / 0.26), on = p < 0.3 ? 0 : p < 0.69 ? 1 : 2;
       items.forEach((it, i) => it.classList.toggle('is-on', still || i === on)); list.style.setProperty('--p', still ? 1 : p);
       if (W < 10) return;
+      // The clock of the current plan; it starts again with every plan and rests while the lines rebuild themselves.
+      const now = performance.now(), calm = still ? 0 : clamp(1 - Math.abs(t - Math.round(t)) * 12) * clamp(enter * 4 - 3); if (Math.round(t) !== plan || !calm) { plan = Math.round(t); clock = 0; }
+      if (calm && !paused) clock += Math.min((now - (last || now)) / 1000, 0.05); last = now;
+      const trip = plans[plan]; if (clock > trip.until) clock = 0;
       const s = Math.min(W / 760, H / 960), cx = W / 2, cy = H / 2, at = ([x, y]) => [cx + x * s * 1.0, cy - (y + 0) * s];
       g.clearRect(0, 0, W, H); g.fillStyle = c.dot; g.globalAlpha = 0.34 * enter;
       for (let i = 0; i < de.length; i += 2) { const [x, y] = at([de[i], de[i + 1]]); g.beginPath(); g.arc(x, y, 2.3 * s + 0.35, 0, 7); g.fill(); }
@@ -377,8 +426,23 @@ FLOW = """<script>
         const a = from(l), b = l[0], lift = (1 - tour) * 0.16 * Math.hypot(b[0] - a[0], b[1] - a[1]); g.globalAlpha = mix(0.8, 1, tour);
         g.beginPath(); for (let k = 0; k <= 24; k++) { const f = k / 24 * part, q = mixP(a, b, f), [x, y] = at([q[0], q[1] + 4 * lift * f * (1 - f)]); if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); });
       g.globalAlpha = enter; const dot = (p, r, fill, ring) => { const [x, y] = at(p); g.beginPath(); g.arc(x, y, r * w, 0, 7); g.fillStyle = fill; g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 4 * w; g.stroke(); } };
-      [n0, n1, f0, f1, n2, n3].forEach((p) => dot(p, 7, c.hub)); dot(hub, 13, c.hub);
-      if (rail > 0) { g.globalAlpha = soft(rail * 2 - 0.6); dot(term, 10, getComputedStyle(document.body).backgroundColor, c.rail); }
+      // A stop is open until its goods arrive, then it is filled and rings once.
+      trip.got.forEach(([p, due]) => { const since = clock - due, open = calm * (1 - clamp(since / 0.25)); dot(p, 7, c.hub);
+        if (open > 0) { g.globalAlpha = enter * open; dot(p, 4.6, c.fill); g.globalAlpha = enter; }
+        if (since > 0 && since < 0.9) { const [x, y] = at(p); g.globalAlpha = calm * 0.7 * (1 - since / 0.9); g.strokeStyle = c.hub; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, (8 + 16 * since) * w, 0, 7); g.stroke(); g.globalAlpha = enter; } });
+      dot(hub, 13, c.hub);
+      if (rail > 0) { g.globalAlpha = soft(rail * 2 - 0.6); dot(term, 10, c.fill, c.rail); }
+      const big = Math.max(s, 0.55) * 1.1;
+      trip.rides.forEach((r) => { const s0 = (clock - r.from) * r.v; if (s0 <= 0 || clock <= 0) return; let back = 0; const k = big / s;
+        FLEET[r.kind].forEach(([len, wide, gap, colour]) => { back += gap * k; const front = s0 - back, rear = front - len * k, mid = (front + rear) / 2; back += len * k;
+          const seen = clamp(mid / 12) * clamp((r.t.len - mid) / 12); if (seen <= 0) return;
+          const [ax, ay] = at(spotOn(r.t, clamp(front, 0, r.t.len))), [bx, by] = at(spotOn(r.t, clamp(rear, 0, r.t.len)));
+          g.save(); g.globalAlpha = calm * seen; g.translate((ax + bx) / 2, (ay + by) / 2); g.rotate(Math.atan2(ay - by, ax - bx));
+          g.fillStyle = c[colour]; g.strokeStyle = c.fill; g.lineWidth = 2.5; g.beginPath(); g.roundRect(-len * big / 2, -wide * big / 2, len * big, wide * big, 2.5 * big); g.stroke(); g.fill(); g.restore(); }); });
+      // Names stand beside their points, with a rim in the colour of the ground so that lines never cross the letters.
+      const px = clamp(17 * s, 12, 18); g.font = `600 ${px}px ${getComputedStyle(canvas).fontFamily}`; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = c.fill; g.fillStyle = c.hub;
+      Object.entries(places).forEach(([key, [name, , , side]]) => { const [x, y] = at(spots[key]), off = (key === 'hub' ? 20 : key === 'term' ? 18 : 13) * w; g.globalAlpha = key === 'term' ? soft(rail * 2 - 0.6) : enter; if (g.globalAlpha <= 0) return;
+        g.textAlign = side === 'left' ? 'right' : 'left'; const tx = x + (side === 'left' ? -off : off); g.strokeText(name, tx, y); g.fillText(name, tx, y); });
       g.globalAlpha = 1;
     } };
   }
@@ -396,7 +460,7 @@ FLOW = """<script>
     function set(n, instant) {
       const goal = plans[n], v0 = now.values, m0 = now.months, t0 = performance.now(); cancelAnimationFrame(raf);
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); bars.forEach((b, i) => b.classList.toggle('is-on', i === n));
-      deltas.forEach((d, i) => { d.textContent = goal.delta[i]; d.classList.toggle('is-quiet', !/[0-9]/.test(goal.delta[i])); });
+      deltas.forEach((d, i) => { d.textContent = goal.delta[i]; d.classList.toggle('is-quiet', !/[0-9]/.test(goal.delta[i])); d.classList.toggle('is-good', goal.tone[i] === 'is-good'); d.classList.toggle('is-bad', goal.tone[i] === 'is-bad'); });
       paths.forEach((p) => { const w = +p.dataset.w.split(',')[n]; p.style.strokeWidth = w; p.style.opacity = w ? 0.92 : 0; });
       const step = (t) => { const f = instant || still ? 1 : 1 - Math.pow(1 - clamp((t - t0) / 900), 3);
         now = {values: v0.map((x, i) => mix(x, goal.values[i], f)), months: m0.map((x, i) => mix(x, goal.months[i], f))}; paint(now.values, now.months); if (f < 1) raf = requestAnimationFrame(step); };
@@ -422,7 +486,8 @@ FLOW = """<script>
     if (!a || !b || !c || !document.querySelector('.lp-scene')) return setTimeout(start, 50);
     const scenes = [story(a), preview(b), steps(c)]; let y = scrollY, frame = 0;
     const paint = () => scenes.forEach((s) => { const top = s.el.getBoundingClientRect().top + scrollY - y; if (top < innerHeight * 1.2 && top + s.el.offsetHeight > -innerHeight * 0.2) s.draw(top); });
-    const tick = () => { frame = 0; const gap = scrollY - y; y = still || Math.abs(gap) < 0.4 ? scrollY : y + gap * 0.16; paint(); if (y !== scrollY) go(); };
+    const inView = () => { const r = a.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; };
+    const tick = () => { frame = 0; const gap = scrollY - y; y = still || Math.abs(gap) < 0.4 ? scrollY : y + gap * 0.16; paint(); if (y !== scrollY || (scenes[0].live() && inView())) go(); };
     const go = () => { if (!frame) frame = requestAnimationFrame(tick); };
     addEventListener('scroll', go, {passive: true}); addEventListener('resize', () => { scenes[0].resize(); y = scrollY; paint(); });
     new ResizeObserver(() => { scenes[0].resize(); paint(); }).observe(a.querySelector('.lp-morph')); paint();

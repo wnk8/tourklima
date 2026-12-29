@@ -12,7 +12,7 @@ from tk.ui import format as fmt
 from tk.ui.brand import BRAND, logo
 from tk.ui.icons import icon
 from tk.ui.state import Session
-from tk.ui.theme import ScenarioToggle, apply_theme
+from tk.ui.theme import MODE_COOKIE, ScenarioToggle, apply_theme, mode
 from tk.workbook import DEFAULT_WORKBOOK, MODEL_VERSION
 
 CLAIM = "Transportplanung mit CO₂e-Bilanz"
@@ -59,6 +59,15 @@ def nav(active: str) -> None:
                     ui.label(text).classes("tk-long" if href in SHORT else "")
                     if href in SHORT:
                         ui.label(SHORT[href]).classes("tk-short")
+        # The server draws charts and maps in the chosen colours, so the switch reloads the page; inputs live in the session.
+        light = mode() == "light"
+        name = "Dunkle Ansicht" if light else "Helle Ansicht"
+        ui.html(
+            f'<button type="button" class="tk-mode" aria-label="{name}" title="{name}" onclick="document.cookie='
+            f"'{MODE_COOKIE}={'dark' if light else 'light'};path=/;max-age=31536000;samesite=lax';location.reload()\">"
+            f"{icon('moon' if light else 'sun', 'md')}</button>",
+            sanitize=False,
+        )
 
 
 @contextmanager

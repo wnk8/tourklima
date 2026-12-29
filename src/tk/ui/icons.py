@@ -35,6 +35,8 @@ PATHS: dict[str, str] = {
     "road": '<path d="M4 21 8 3"/><path d="m20 21-4-18"/><path d="M12 5v2"/><path d="M12 11v2"/><path d="M12 17v2"/>',
     "package": '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
     "pencil": '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>',
+    "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
     "chevron-right": '<path d="m9 18 6-6-6-6"/>',
 }
 """Lucide 0.4xx outlines on a 24 px grid."""

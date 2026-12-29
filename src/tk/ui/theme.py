@@ -9,11 +9,13 @@ nur ``var(--…)``. Regeln: ``.claude/skills/design-system-tourklima/SKILL.md``.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 
-from nicegui import app, ui
+from nicegui import app, context, ui
+from nicegui.slot import Slot
 
 from tk.ui.icons import mask_css
 
@@ -23,6 +25,11 @@ GEO_URL = "/tk-geo"
 DESIGN_DIR = Path(__file__).resolve().parents[3] / "docs" / "design-system"
 PACKAGE_TOKENS = DESIGN_DIR / "tokens.css"
 OVERRIDES = DESIGN_DIR / "tk-overrides.css"
+LIGHT = DESIGN_DIR / "tk-light.css"
+
+MODES = ("dark", "light")
+MODE_COOKIE = "tk-mode"
+_forced: ContextVar[str | None] = ContextVar("tk_mode", default=None)
 
 _DECL = re.compile(r"--([a-z0-9-]+)\s*:\s*([^;]+);")
 _VAR = re.compile(r"^var\(--([a-z0-9-]+)\)$")
@@ -35,18 +42,72 @@ def _declarations(path: Path) -> dict[str, str]:
 
 
 @cache
-def design_tokens() -> dict[str, str]:
-    """Alle Tokens: Paketwerte, darüber die Overrides; ``var(--x)`` in Overrides zeigt auf das Paket."""
+def design_tokens(look: str = "dark") -> dict[str, str]:
+    """Alle Tokens: Paketwerte, darüber die Overrides (hell: dazu ``tk-light.css``); ``var(--x)`` in Overrides zeigt auf das Paket."""
     package = _declarations(PACKAGE_TOKENS)
     merged = dict(package)
     for name, value in _declarations(OVERRIDES).items():
         ref = _VAR.match(value)
         merged[name] = package[ref.group(1)] if ref else value
+    if look == "light":
+        merged.update(_declarations(LIGHT))
     return merged
 
 
+def mode() -> str:
+    """Dunkel oder hell: der Wert des Cookies beim Laden der Seite, sonst dunkel."""
+    if (forced := _forced.get()) is not None:
+        return forced
+    if not Slot.get_stack():  # outside a page, e.g. tests or start-up; asking for the client would create one
+        return "dark"
+    try:
+        light = context.client.request.cookies.get(MODE_COOKIE) == "light"
+    except RuntimeError:
+        return "dark"
+    return "light" if light else "dark"
+
+
+def per_mode[T](build: Callable[[], T]) -> dict[str, T]:
+    """Baut einen Wert einmal je Darstellung; Farben darin gelten für diese Darstellung."""
+    out = {}
+    for look in MODES:
+        token = _forced.set(look)
+        out[look] = build()
+        _forced.reset(token)
+    return out
+
+
+class Themed[V](Mapping[str, V]):
+    """Wörterbuch, das je nach Darstellung der aktuellen Seite andere Farben liefert."""
+
+    def __init__(self, build: Callable[[], dict[str, V]]) -> None:
+        self._by = per_mode(build)
+
+    def __getitem__(self, key: str) -> V:
+        return self._by[mode()][key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._by[mode()])
+
+    def __len__(self) -> int:
+        return len(self._by[mode()])
+
+
+class ThemedColors(Sequence[str]):
+    """Farbliste, die der Darstellung der aktuellen Seite folgt."""
+
+    def __init__(self, build: Callable[[], tuple[str, ...]]) -> None:
+        self._by = per_mode(build)
+
+    def __getitem__(self, i):  # type: ignore[no-untyped-def]
+        return self._by[mode()][i]
+
+    def __len__(self) -> int:
+        return len(self._by[mode()])
+
+
 def _hex(name: str) -> str:
-    value = design_tokens()[name]
+    value = design_tokens(mode())[name]
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
         raise ValueError(f"Token --{name} ist keine Farbe: {value}")
     return value.upper()
@@ -56,50 +117,49 @@ COLOR_NAMES = (
     "bg", "ground", "surface", "canvas", "field", "line", "line-strong", "text", "text-soft", "muted", "brand", "brand-on",
     "accent", "accent-tint", "base", "base-tint", "info", "info-tint", "violet", "violet-tint",
     "note-tint", "note-text", "danger", "danger-tint",
-    "day-bg", "day-text", "day-soft",
+    "day-bg", "day-text", "day-soft", "good", "bad", "plan-1", "plan-2",
+    "good-fill", "good-tint", "bad-tint", "mat", "shadow", "act", "stage", "stage-soft", "stage-rail",
 )  # fmt: skip
 
-TOKENS: dict[str, str] = {name: _hex(name) for name in COLOR_NAMES}
+TOKENS: Themed[str] = Themed(lambda: {name: _hex(name) for name in COLOR_NAMES})
 """Farbtokens der App (Hex), aufgelöst aus tokens.css und tk-overrides.css."""
 
-MAP_LINES: dict[str, tuple[str, str]] = {
-    "ist": (_hex("map-ist"), ""),
-    "lkw": (_hex("map-lkw"), ""),
-    "bahn": (_hex("map-bahn"), "8 6"),
-    "luft": (_hex("map-luft"), "4 6"),
-    "strasse": (_hex("map-strasse"), ""),
-    "auswahl": (_hex("map-auswahl"), ""),
-}
+MAP_LINES: Themed[tuple[str, str]] = Themed(
+    lambda: {
+        "ist": (_hex("map-ist"), ""),
+        "lkw": (_hex("map-lkw"), ""),
+        "bahn": (_hex("map-bahn"), "8 6"),
+        "luft": (_hex("map-luft"), "4 6"),
+        "strasse": (_hex("map-strasse"), ""),
+        "auswahl": (_hex("map-auswahl"), ""),
+    }
+)
 """Kartenlinien: Farbe und Strichmuster (Muster zusätzlich zur Farbe)."""
 
-START_COLORS: tuple[str, ...] = tuple(_hex(f"start-{i}") for i in range(1, 6))
+START_COLORS = ThemedColors(lambda: tuple(_hex(f"start-{i}") for i in range(1, 6)))
 """Linienfarbe je Startort (Reihenfolge der Startorte alphabetisch); Szenario über das Muster."""
 
-SELECTION_COLORS: tuple[str, ...] = tuple(_hex(f"select-{i}") for i in range(1, 9))
+SELECTION_COLORS = ThemedColors(lambda: tuple(_hex(f"select-{i}") for i in range(1, 9)))
 """Ausgewählte Routen: kategoriale Farben, überall gleich."""
 
 CHART_M2 = _hex("chart-m2")
 """Balkenfarbe M2 neben ``accent`` für M3 im Szenarienvergleich."""
 
-MAP_BACKGROUND = _hex("map-land")
-"""Bezugsfläche für den Linienkontrast: die hellste Fläche der dunklen Grundkarte."""
 
-MAP_PALETTE: dict[str, str] = {
-    "land": _hex("map-land"),
-    "water": _hex("map-water"),
-    "road": _hex("map-road"),
-    "border": _hex("map-border"),
-    "label": TOKENS["muted"],
-    "ink": TOKENS["text"],
-    "halo": TOKENS["bg"],
-}
+MAP_PALETTE: Themed[str] = Themed(
+    lambda: {
+        "land": _hex("map-land"),
+        "water": _hex("map-water"),
+        "road": _hex("map-road"),
+        "border": _hex("map-border"),
+        "label": TOKENS["muted"],
+        "ink": TOKENS["text"],
+        "halo": TOKENS["bg"],
+        "paper": _hex("map-paper"),
+        "dim": _hex("map-dim"),
+    }
+)
 """Farben der Grundkarte und der Beschriftung (``map_canvas.js`` enthält selbst keine Farbwerte)."""
-
-MAP_PAPER = _hex("map-paper")
-"""Grund der SVG-Zeichnung ohne WebGL."""
-
-MAP_DIM = _hex("map-dim")
-"""Zurückgenommene Linien, solange eine Auswahl gezeigt wird."""
 
 FONT_BODY = "Montserrat, system-ui, sans-serif"
 """Schrift für Diagramme (ECharts); entspricht ``--font-body``."""
@@ -201,9 +261,9 @@ CSS = """
 %(tokens)s
   --detail-w: clamp(356px, 24vw, 460px);
   /* One frame for every page: header, content and footer share the same outer edges. */
-  color-scheme: dark;
+  color-scheme: %(mode)s;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --gutter: clamp(16px, 2.2vw, 40px);
+  --gutter: clamp(16px, 4.17vw, 80px);
   --page-max: 1920px;
   --nav-h: 72px;
   --tabbar-h: 0px;
@@ -255,7 +315,11 @@ h1, h2, h3 { text-wrap: balance; font-variant-ligatures: no-common-ligatures; }
 .tk-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); }
 .tk-logo-word { font-family: Jost, system-ui, sans-serif; font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
 .tk-logo svg { display: block; flex: none; }
-.tk-pagenav { display: flex; gap: 8px; margin-right: -14px; }
+.tk-pagenav { display: flex; gap: 8px; margin-left: auto; }
+.tk-mode { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 -12px 0 -14px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--text-soft); cursor: pointer; transition: color var(--motion-fast); }
+.tk-mode:hover { color: var(--text); }
+.tk-mode:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .tk-pagenav a { position: relative; color: var(--text-soft); font-size: var(--text-md); font-weight: 500; text-decoration: none;
   padding: 0 14px; border-radius: var(--radius-sm); min-height: 44px; box-sizing: border-box;
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: color var(--motion-fast); }
@@ -623,15 +687,15 @@ ol.tk-cols > .tk-col::before { content: counter(col); position: absolute; left: 
 .tk-map .maplibregl-ctrl-group { background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
 .tk-map .maplibregl-ctrl-group button { width: 36px; height: 36px; color: var(--text); }
 .tk-map .maplibregl-ctrl-group button + button { border-top-color: var(--line-strong); }
-.tk-map .maplibregl-ctrl-group button > .maplibregl-ctrl-icon { filter: invert(1); }
+.tk-map .maplibregl-ctrl-group button > .maplibregl-ctrl-icon { filter: invert(%(invert)s); }
 .tk-map .maplibregl-ctrl-group button:hover { background-color: var(--field); }
 .tk-map .maplibregl-ctrl-group button:focus-visible { box-shadow: inset 0 0 0 2px var(--text); }
 .tk-map .maplibregl-ctrl.maplibregl-ctrl-attrib { color: var(--text-soft); background: color-mix(in oklab, var(--bg), transparent 15%%); font-size: var(--text-xs); }
 .tk-map .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--text-soft); }
 .tk-map .maplibregl-cooperative-gesture-screen { font: 500 var(--text-lg)/1.4 var(--font-body); }
-.tk-map-fit::before { content: ""; display: block; width: 100%%; height: 100%%; background: center / 20px no-repeat var(--icon-maximize); filter: invert(1); }
+.tk-map-fit::before { content: ""; display: block; width: 100%%; height: 100%%; background: center / 20px no-repeat var(--icon-maximize); filter: invert(%(invert)s); }
 .maplibregl-popup.tk-map-tip { pointer-events: none; }
-.maplibregl-popup :is(.maplibregl-popup-content) { background: var(--canvas); padding: 12px 14px; border-radius: var(--radius-sm); box-shadow: 0 6px 24px rgb(0 0 0 / 0.5);
+.maplibregl-popup :is(.maplibregl-popup-content) { background: var(--canvas); padding: 12px 14px; border-radius: var(--radius-sm); box-shadow: 0 6px 24px color-mix(in oklab, var(--shadow), transparent 50%%);
   font: 400 var(--text-sm)/1.45 var(--font-body); color: var(--text); }
 .tk-map-tip b { font-size: var(--text-md); font-weight: 500; }
 .tk-map-tip table { margin-top: 4px; border-spacing: 0; }
@@ -668,7 +732,7 @@ ol.tk-cols > .tk-col::before { content: counter(col); position: absolute; left: 
 /* Detail of the chosen relation: lies over the free edge of the map, the list beside it stays usable. */
 .tk-detail { position: absolute; z-index: 5; top: 12px; right: 12px; width: var(--detail-w); max-width: calc(100%% - 24px); max-height: calc(100%% - 24px);
   display: flex; flex-direction: column; box-sizing: border-box; background: var(--bg); border-radius: var(--radius-md); overflow: hidden;
-  box-shadow: 0 0 0 1px var(--line-strong), 0 6px 24px rgb(0 0 0 / 0.5); animation: tk-rise 200ms var(--ease-standard) both; }
+  box-shadow: 0 0 0 1px var(--line-strong), 0 6px 24px color-mix(in oklab, var(--shadow), transparent 50%%); animation: tk-rise 200ms var(--ease-standard) both; }
 .tk-detail-nav { display: flex; align-items: center; margin: -4px -8px 0 0; }
 .tk-detail-nav .tk-side-title { flex: 1; min-width: 0; }
 .tk-map-frame:has(> .tk-detail:not(.hidden)) :is(.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right) { right: calc(var(--detail-w) + 12px); }
@@ -808,6 +872,18 @@ ol.tk-cols > .tk-col::before { content: counter(col); position: absolute; left: 
 """
 
 
+LIGHT_CSS = """
+/* ---------- Light look: bright blue fields; type and lines on them turn white ---------- */
+.lp :is(.lp-story, .lp-cta-box) { --text: var(--ground); --text-soft: var(--stage-soft); --muted: var(--stage-soft); --line-strong: var(--stage-soft);
+  --line: color-mix(in oklab, var(--ground), transparent 75%); background: var(--stage); color: var(--text); }
+.lp .lp-tilt { padding: clamp(16px, 4.17vw, 72px); background: var(--mat); border-radius: 6px; }
+.lp .lp-win { border-color: transparent; }
+.lp .lp-cta .lp-action.is-plain.q-btn { background: var(--ground) !important; color: var(--stage) !important; }
+.lp .lp-cta .lp-action.is-plain.q-btn:hover { background: var(--stage-soft) !important; }
+"""
+"""Nur hell: leuchtend blaue Vollflächen der Startseite."""
+
+
 SCRIPT = """<script>
 document.documentElement.classList.add('tk-js');
 (() => {
@@ -838,14 +914,18 @@ document.documentElement.classList.add('tk-js');
 
 
 def css() -> str:
-    tokens = design_tokens()
+    look = mode()
+    tokens = design_tokens(look)
     lines = [f"  --{name}: {tokens[name]};" for name in PACKAGE_VARS]
     lines += [f"  --{name}: {value};" for name, value in TOKENS.items()]
     tones = "\n".join(
         f".tk-tone-{name} {{ --tone-bg: var(--{bg}); --tone-ink: var(--{ink}); }}"
         for name, (bg, ink) in TONES.items()
     )
-    return CSS % {"ist": design_tokens()["map-ist"], "tokens": "\n".join(lines), "tones": tones}
+    sheet = CSS % {
+        "ist": tokens["map-ist"], "tokens": "\n".join(lines), "tones": tones, "mode": look, "invert": int(look == "dark"),
+    }  # fmt: skip
+    return sheet + (LIGHT_CSS if look == "light" else "")
 
 
 _fonts_registered = False
@@ -861,6 +941,8 @@ def apply_theme() -> None:
         ui.button.default_props("text-color=dark")
         _fonts_registered = True
     ui.add_css(css())
+    if mode() == "light":
+        ui.dark_mode(False)
     ui.add_css(mask_css())
     ui.add_head_html(SCRIPT)
     ui.colors(
@@ -873,6 +955,7 @@ def apply_theme() -> None:
         warning=TOKENS["note-text"],
         dark=TOKENS["text"],
         ink=TOKENS["brand-on"],
+        act=TOKENS["act"],
     )
     ui.query("body").classes("tk-body")
 

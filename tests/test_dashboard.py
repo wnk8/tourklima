@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import colorsys
 import json
 import math
+import re
 
 import pytest
 
@@ -64,5 +66,8 @@ def test_no_orange_or_yellow_on_the_dashboard(plan: str) -> None:
         [line.color for line in dashboard.overview_scene(result, plan, None).lines],
         [color for color, *_ in MAP_LINES.values()],
     ]).upper()  # fmt: skip
-    assert TOKENS["brand"].upper() not in drawn
-    assert TOKENS["note-text"].upper() not in drawn
+    assert TOKENS["note-text"].upper() in drawn  # the check does see the colours
+    for color in set(re.findall(r"#([0-9A-F]{6})", drawn)):
+        red, green, blue = (int(color[i : i + 2], 16) / 255 for i in (0, 2, 4))
+        hue, _, saturation = colorsys.rgb_to_hls(red, green, blue)
+        assert saturation < 0.3 or not 15 <= hue * 360 <= 70, color

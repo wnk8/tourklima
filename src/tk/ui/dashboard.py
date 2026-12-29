@@ -65,6 +65,14 @@ def delta_text(label: str, value: float, ist: float) -> str:
     return f"{fmt.percent(delta).removesuffix('%').rstrip()} Pp." if points else fmt.percent(delta)
 
 
+def tone(label: str, value: float, ist: float) -> str:
+    """Klasse der Änderung: weniger CO₂e, Kosten und km ist besser, weniger Servicegrad schlechter."""
+    delta = value - ist if label == "Servicegrad" else (change(ist, value) or 0.0)
+    if abs(delta) < SAME:
+        return ""
+    return "is-good" if (delta > 0) == (label == "Servicegrad") else "is-bad"
+
+
 def month_values(result: Result, scenario: str) -> list[float]:
     """CO₂e in kg je Kalendermonat; die Summe ist die Kennzahl des Plans."""
     parts: list[list[float]] = [[] for _ in MONTHS]
@@ -99,8 +107,8 @@ def top_relations(result: Result, scenario: str) -> list[tuple[RelationView, flo
 
 def plan_colors(chosen: str) -> dict[str, str]:
     """Der gewählte Plan ist weiß, die anderen treten in zwei Grautönen zurück."""
-    greys = iter((TOKENS["line-strong"], TOKENS["text-soft"]))
-    return {key: TOKENS["text"] if key == chosen else next(greys) for key, _ in PLANS}
+    greys = iter((TOKENS["plan-1"], TOKENS["plan-2"]))
+    return {key: TOKENS["act"] if key == chosen else next(greys) for key, _ in PLANS}
 
 
 def _base() -> dict[str, Any]:
@@ -225,6 +233,8 @@ def overview_scene(result: Result, scenario: str, picked: str | None) -> Scene:
             line.color = truck
         line.width *= LINE_SCALE
         line.offset *= LINE_SCALE
+    for point in scene.points:
+        point.color = TOKENS["text"]
     scene.name = "uebersicht"
     return scene
 
@@ -286,6 +296,8 @@ class Overview:
             delta.set_text(text)
             quiet = text in ("Vergleichsbasis", "unverändert")
             delta.classes(add="is-quiet" if quiet else "", remove="" if quiet else "is-quiet")
+            kind = "" if scenario == "Ist" else tone(label, get(k), get(ist))
+            delta.classes(add=kind, remove=" ".join({"is-good", "is-bad"} - {kind}))
             basis.set_visibility(scenario != "Ist")
         name = dict(PLANS)[scenario]
         share = rail_share(result, scenario) or 0.0
@@ -313,6 +325,9 @@ class Overview:
         ranked = top_relations(self.result, self.scenario)
         self.top_title.set_content(
             "Größter CO₂e-Ausstoß" if self.scenario == "Ist" else "Größte CO₂e-Einsparung"
+        )
+        self.top.classes(
+            add="is-ist" if self.scenario == "Ist" else "", remove="" if self.scenario == "Ist" else "is-ist"
         )
         self.top.clear()
         self.rows = {}
@@ -390,7 +405,7 @@ class OwnPlan:
             ui.label(label)
             out = ui.label("").classes("db-rule-v")
             slider = ui.slider(min=low, max=high, step=step, value=value).props(
-                f'color=white aria-label="{label}"'
+                f'color=act aria-label="{label}"'
             )
 
             def show(v: float) -> str:
@@ -470,30 +485,33 @@ class OwnPlan:
                 with ui.element("td").props(f'data-l="{label}"'):
                     ui.label(show(get(k)))
                     if ist is not None:
-                        ui.label(delta_text(label, get(k), get(ist))).classes("db-sub")
+                        ui.label(delta_text(label, get(k), get(ist))).classes(
+                            f"db-sub {tone(label, get(k), get(ist))}"
+                        )
 
 
 CSS = """
 .db-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); width: 100%; }
-.db-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px 20px; box-sizing: border-box; border-radius: var(--radius-md); background: var(--bg); }
-.db-title { margin: 0 0 10px; font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
-.db-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
-.db-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 14px 20px 16px; }
+.db-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--pad); box-sizing: border-box; border-radius: var(--radius-md); background: var(--bg); }
+.db-title { margin: 0 0 14px; font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
+.db-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 1.67vw, 36px); }
+.db-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px 8px; padding: calc(var(--pad) - 4px); }
 .db-tile-l { font-size: var(--text-sm); font-weight: 500; color: var(--text-soft); white-space: nowrap; }
 .db-tile-b { grid-column: 2 / -1; font-size: var(--text-sm); color: var(--muted); text-align: right; white-space: nowrap; }
 .db-tile-v { grid-column: 1 / 3; font-size: clamp(22px, 1.65vw, 30px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .db-tile-d { grid-column: 3; text-align: right; font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .db-tile-d.is-quiet { font-size: var(--text-sm); font-weight: 400; color: var(--muted); }
+.db-view .db-card .is-good { color: var(--good); } .db-view .db-card .is-bad { color: var(--bad); }
 .db-row { display: grid; gap: var(--gap); }
-.db-row.is-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: clamp(350px, 41dvh, 470px); }
-.db-row.is-second { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: clamp(248px, 27.5dvh, 310px); }
+.db-row.is-main { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: clamp(350px, 39dvh, 470px); }
+.db-row.is-second { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: clamp(256px, 26dvh, 310px); }
 .db-row.is-model { grid-template-columns: minmax(260px, 1fr) minmax(0, 2.6fr); scroll-margin-top: calc(var(--nav-h) + 8px); }
 .db-chart { flex: 1; width: 100%; height: auto; min-height: 0; }
 .db-map { position: relative; padding: 0; overflow: hidden; }
-.db-map > .db-title { position: absolute; z-index: 2; left: 20px; top: 14px; pointer-events: none; }
+.db-map > .db-title { position: absolute; z-index: 2; left: var(--pad); top: calc(var(--pad) - 4px); pointer-events: none; }
 .db-map .tk-map-frame { flex: 1; height: auto; min-height: 0; }
 .db-map .maplibregl-ctrl-top-right { display: none; }
-.db-legend { position: absolute; z-index: 2; left: 172px; top: 16px; pointer-events: none; }
+.db-legend { position: absolute; z-index: 2; left: calc(var(--pad) + 152px); top: calc(var(--pad) - 2px); pointer-events: none; }
 .db-svg, .db-svg svg { width: 100%; height: 100%; }
 .db-top { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0 -10px; }
 .db-rel { flex: 1; max-height: 44px; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(48px, 5vw, 120px) 6em; align-items: center; gap: 12px;
@@ -503,7 +521,8 @@ CSS = """
 .db-rel:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .db-rel-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-rel-bar { height: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.db-rel-bar::before { content: ""; display: block; width: var(--w); height: 100%; border-radius: 2px; background: var(--text-soft); }
+.db-rel-bar::before { content: ""; display: block; width: var(--w); height: 100%; border-radius: 2px; background: var(--good-fill); }
+.db-top.is-ist .db-rel-bar::before { background: var(--plan-2); }
 .db-rel-v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .db-rule { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 0; font-size: var(--text-sm); font-weight: 500; color: var(--text-soft); }
 .db-rule .q-slider { grid-column: 1 / -1; }
@@ -535,7 +554,7 @@ CSS = """
   .db-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .db-tile { padding: 12px 14px; }
   .db-row:is(.is-main, .is-second) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .db-map { height: 440px; } .db-legend { left: 20px; top: 42px; }
+  .db-map { height: 440px; } .db-legend { left: 16px; top: 42px; }
   .db-row:not(.is-model) > .db-card:not(.db-map) { height: 320px; }
   .db-plans thead { display: none; }
   .db-plans tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; height: auto; padding: 14px 0; }

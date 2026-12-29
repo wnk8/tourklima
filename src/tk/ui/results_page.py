@@ -451,11 +451,11 @@ KEYS = """<script>
 
 CSS = """
 /* Results as a dashboard, one step smaller than the other pages and without orange (deviation 9). */
-.rs { --brand: var(--text); --note-text: var(--text-soft); --note-tint: var(--canvas); --gap: clamp(16px, 1.4vw, 24px);
+.rs { --brand: var(--text); --note-text: var(--text-soft); --note-tint: var(--canvas); --gap: clamp(16px, 2.2vw, 36px); --pad: clamp(16px, 1.67vw, 28px);
   --text-sm: clamp(13px, 10px + 0.2084vw, 14px); --text-md: clamp(14px, 11px + 0.2084vw, 15px); --text-base: clamp(14px, 8px + 0.4167vw, 16px);
   --text-lg: clamp(15px, 9px + 0.4167vw, 17px); --text-xl: clamp(20px, 11px + 0.625vw, 23px);
-  --detail-w: clamp(304px, 21vw, 420px); --pane-h: clamp(340px, calc(100dvh - var(--nav-h) - 232px), 940px); font-size: var(--text-base); }
-.rs-frame { display: grid; grid-template-columns: clamp(176px, 13vw, 232px) minmax(0, 1fr); gap: clamp(20px, 1.9vw, 36px); width: 100%; }
+  --detail-w: clamp(304px, 21vw, 420px); --pane-h: clamp(340px, calc(100dvh - var(--nav-h) - 264px), 940px); font-size: var(--text-base); }
+.rs-frame { display: grid; grid-template-columns: clamp(176px, 13vw, 232px) minmax(0, 1fr); gap: clamp(24px, 2.8vw, 60px); width: 100%; }
 .rs-side { position: sticky; top: var(--nav-h); align-self: start; height: calc(100dvh - var(--nav-h) - 20px); box-sizing: border-box; padding: 16px 0;
   display: flex; flex-direction: column; gap: 4px; border-radius: var(--radius-md); background: var(--bg); }
 .rs-side button { position: relative; flex: none; display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 20px; border: 0; background: none;
@@ -464,28 +464,29 @@ CSS = """
 .rs-side button[aria-current="true"] { color: var(--text); font-weight: 600; }
 .rs-side button[aria-current="true"]::after { content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 3px; background: var(--text); }
 .rs-side button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-.rs-side .tk-icon { display: block; }
+.rs-side .tk-icon { display: block; } .rs .tk-rel .is-good { color: var(--good); } .rs .tk-rel .is-bad { color: var(--bad); }
 .rs-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .rs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; width: 100%; }
-.rs-head-text { min-width: 0; }
+.rs-head-text { flex: 1 1 150px; min-width: 0; }
 .rs-h1 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
 .rs-status { font-size: var(--text-sm); line-height: 1.4; color: var(--muted); }
 .rs-actions { display: flex; gap: 8px; }
 .rs-actions .q-btn { padding-inline: 14px; font-size: var(--text-sm); }
 .rs-plans { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--bg); }
-.rs-plan { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border: 0; border-radius: var(--radius-sm); background: none;
+.rs-plan { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; border: 0; border-radius: var(--radius-sm); background: none;
   color: var(--text-soft); font: 600 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: color var(--motion-fast); }
 .rs-plan:hover { background: var(--surface); }
 .rs-plan.is-on { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
 .rs-plan:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .rs-plan-s { flex: none; line-height: 0; opacity: 0.6; }
 .rs-plan.is-on .rs-plan-s { opacity: 1; }
-.rs-plan-s .lp-scheme { width: 38px; height: 24px; margin: 0; }
+.rs-plan-s .lp-scheme { width: clamp(30px, 2.1vw, 38px); height: 24px; margin: 0; }
 .rs-plan-s .lp-scheme * { vector-effect: non-scaling-stroke; stroke-width: 2; }
 .rs-plan-s .lp-scheme .is-rail { stroke-dasharray: 4 4; }
 .rs-plan-s .lp-scheme circle { r: 10px; }
 .rs-panels.q-tab-panels, .rs-panels .q-panel { overflow: visible; }
-.rs-panels .q-tab-panel { padding: 0; }
+.rs-panels .q-tab-panel { padding: 0; } .rs-panels .q-tab-panel > .gap-4 { gap: clamp(16px, 1.67vw, 28px); }
+.rs .tk-mapgrid { gap: clamp(16px, 1.67vw, 28px); }
 .tk-more { margin-top: 8px; background: var(--bg); border-radius: var(--radius-md); }
 .tk-more > .q-expansion-item__container > .q-item { min-height: 56px; padding: 0 20px; border-radius: var(--radius-md); }
 .tk-more .q-expansion-item__content { padding: 4px 20px 20px; }
